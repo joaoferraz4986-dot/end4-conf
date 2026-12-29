@@ -2,7 +2,8 @@
 set -euo pipefail
 
 PC="$1"
-shift || true
+MATUGEN_SRC="$2"
+shift 2 || true
 
 FORCE=0
 if [[ "${1:-}" == "--force" ]]; then
@@ -12,23 +13,57 @@ fi
 CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}"
 TARGET="$CONFIG/quickshell/end4-pC"
+MATUGEN_TARGET="$CONFIG/matugen"
+SHELL_CFG="$CONFIG/illogical-impulse/config.json"
+COLORS_JSON="$STATE/quickshell/user/generated/colors.json"
 
-mkdir -p "$CONFIG/quickshell" "$CONFIG/illogical-impulse" "$STATE/quickshell/user/generated"
+mkdir -p \
+  "$CONFIG/quickshell" \
+  "$CONFIG/illogical-impulse" \
+  "$CONFIG/gtk-3.0" \
+  "$CONFIG/gtk-4.0" \
+  "$STATE/quickshell/user/generated/wallpaper"
 
-if [[ -e "$TARGET" || -L "$TARGET" ]]; then
-  if [[ "$FORCE" -eq 1 ]]; then
-    rm -rf "$TARGET"
+install_dir() {
+  local src="$1"
+  local dst="$2"
+  if [[ -e "$dst" || -L "$dst" ]]; then
+    if [[ "$FORCE" -eq 1 ]]; then
+      rm -rf "$dst"
+    else
+      echo "[KEEP] $dst"
+      return 0
+    fi
+  fi
+  if [[ ! -e "$src" ]]; then
+    echo "[ERROR] Missing source: $src" >&2
+    exit 1
+  fi
+  cp -aT --no-preserve=ownership "$src" "$dst"
+  find "$dst" \( -type f -o -type d \) -exec chmod u+w {} +
+  echo "[INSTALLED] $dst"
+}
+
+install_dir "$PC" "$TARGET"
+install_dir "$MATUGEN_SRC" "$MATUGEN_TARGET"
+
+# Patch broken default app commands (kitty / Hyprland launcher) if still set.
+if [[ -f "$SHELL_CFG" ]]; then
+  tmp="$(mktemp)"
+  jq '
+    .apps.terminal = (if .apps.terminal == "kitty -1" then "wezterm" else .apps.terminal end) |
+    .apps.update = (if .apps.update == "kitty --hold end4-update" then "wezterm start --always-new-process -- end4-update" else .apps.update end) |
+    .apps.volumeMixer = (if (.apps.volumeMixer // "" | contains("launch_first_available.sh")) then "pavucontrol" else .apps.volumeMixer end) |
+    .apps.taskManager = (if .apps.taskManager == "plasma-systemmonitor --page-name Processes" then "wezterm start --always-new-process -- btop" else .apps.taskManager end)
+  ' "$SHELL_CFG" > "$tmp" && mv "$tmp" "$SHELL_CFG"
+fi
+
+# Generate initial Material 3 palette if colors.json is missing or empty.
+if [[ ! -s "$COLORS_JSON" ]]; then
+  WALL="$HOME/Pictures/Wallpapers/random_wallpaper.jpg"
+  if [[ -f "$WALL" ]]; then
+    matugen -c "$MATUGEN_TARGET/config.toml" --source-color-index 0 image "$WALL" --mode dark || true
   else
-    echo "[KEEP] $TARGET"
-    exit 0
+    matugen -c "$MATUGEN_TARGET/config.toml" --source-color-index 0 color hex "#6750A4" --mode dark || true
   fi
 fi
-
-if [[ ! -e "$PC" ]]; then
-  echo "[ERROR] Missing source: $PC" >&2
-  exit 1
-fi
-
-cp -aT --no-preserve=ownership "$PC" "$TARGET"
-find "$TARGET" \( -type f -o -type d \) -exec chmod u+w {} +
-echo "[INSTALLED] $TARGET"

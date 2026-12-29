@@ -79,6 +79,10 @@
     checks.${system}.end4-contract = pkgs.runCommand "end4-contract" { } ''
       test -f "${sources.end4-pc}/shell.qml"
       test -f "${sources.end4-pc}/services/NiriBackend.qml"
+      test -f "${./matugen/config.toml}"
+      test -f "${./matugen/templates/colors.json}"
+      grep -Fq 'QUICKSHELL_CONFIG_NAME="end4-pC"' "${sources.end4-pc}/scripts/colors/switchwall.sh"
+      grep -Fq 'QUICKSHELL_CONFIG_NAME="end4-pC"' "${sources.end4-pc}/scripts/colors/applycolor.sh"
       grep -Fq 'target: "search"' "${sources.end4-pc}/modules/ii/overview/Overview.qml"
       grep -Fq 'target: "wallpaperSelector"' "${sources.end4-pc}/modules/ii/wallpaperSelector/WallpaperSelector.qml"
       grep -Fq 'target: "region"' "${sources.end4-pc}/modules/ii/regionSelector/RegionSelector.qml"
