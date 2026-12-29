@@ -1,19 +1,8 @@
-
 {
-  description = "Original end-4 and end4-pC integration for NixOS";
+  description = "end4-pC Quickshell integration for NixOS and Niri";
 
   inputs = {
-    nixpkgs.url = "nixpkgs/nixos-26.11";
-
-    home-manager = {
-      url = "github:nix-community/home-manager/release-26.11";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
-    end4-src = {
-      url = "git+https://github.com/end-4/dots-hyprland.git?ref=main&rev=cbd6bd02f80547431d0e68b095f1d3ae4aeab201&submodules=1";
-      flake = false;
-    };
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
     end4-pc-src = {
       url = "github:pctrade/end4-pC/fdbcc083bc524ee8ec14251916740892ec7676c5";
@@ -40,39 +29,35 @@
     self,
     nixpkgs,
     quickshell,
-    end4-src,
     end4-pc-src,
     microtex-src,
     breeze-plus-src,
-    ...
   }:
-
   let
     system = "x86_64-linux";
     pkgs = nixpkgs.legacyPackages.${system};
 
     sources = import ./packages/sources.nix {
-      inherit pkgs end4-src end4-pc-src;
+      inherit pkgs end4-pc-src;
+    };
+
+    hmModule = import ./modules/home-manager.nix {
+      inherit quickshell breeze-plus-src end4-pc-src;
+      flakeSource = self.outPath;
     };
   in
   {
-    # Reusable NixOS module
-    nixosModules.default =
-      import ./modules/nixos.nix {
-        inherit microtex-src;
-      };
+    nixosModules.default = import ./modules/nixos.nix {
+      inherit microtex-src;
+    };
 
-    # Reusable Home Manager module
-    homeManagerModules.default =
-      import ./modules/home-manager.nix {
-        inherit quickshell breeze-plus-src;
-        inherit end4-src end4-pc-src;
+    homeModules.default = hmModule;
+    homeManagerModules.default = hmModule;
 
-        flakeSource = self.outPath;
-      };
+    packages.${system} = {
+      default = sources.end4-pc;
+      end4-pc = sources.end4-pc;
 
-    # Patched upstream sources and utilities
-    packages.${system} = sources // {
       end4-install = import ./packages/install.nix {
         inherit pkgs sources;
       };
@@ -81,27 +66,26 @@
         inherit pkgs;
       };
 
-      end4-setup-python =
-        import ./packages/python-setup.nix {
-          inherit pkgs;
-          flakeSource = self.outPath;
-        };
-
-      end4-switch = import ./packages/switch.nix {
+      end4-setup-python = import ./packages/python-setup.nix {
         inherit pkgs;
+        flakeSource = self.outPath;
       };
     };
 
-    # Python development environment
-    devShells.${system}.end4-python =
-      import ./shells/end4-python.nix {
-        inherit pkgs;
-      };
+    devShells.${system}.end4-python = import ./shells/end4-python.nix {
+      inherit pkgs;
+    };
 
-    # Independent Home Manager integration test
-    checks.${system}.home-manager =
-      (import ./tests/home-manager.nix {
-        flake = self;
-      }).activationPackage;
+    checks.${system}.end4-contract = pkgs.runCommand "end4-contract" { } ''
+      test -f "${sources.end4-pc}/shell.qml"
+      test -f "${sources.end4-pc}/services/NiriBackend.qml"
+      grep -Fq 'target: "search"' "${sources.end4-pc}/modules/ii/overview/Overview.qml"
+      grep -Fq 'target: "wallpaperSelector"' "${sources.end4-pc}/modules/ii/wallpaperSelector/WallpaperSelector.qml"
+      grep -Fq 'target: "region"' "${sources.end4-pc}/modules/ii/regionSelector/RegionSelector.qml"
+      grep -Fq 'target: "settings"' "${sources.end4-pc}/modules/ii/settings/Settings.qml"
+      ${pkgs.bash}/bin/bash -n ${./scripts/install-dotfiles.sh}
+      ${pkgs.bash}/bin/bash -n ${./scripts/setup-end4-python.sh}
+      touch "$out"
+    '';
   };
 }

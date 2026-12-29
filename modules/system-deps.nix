@@ -1,73 +1,37 @@
-
-{ pkgs, ... }:
+{ pkgs, lib, ... }:
 
 {
-  # ── System services ──────────────────────
-
-  security.polkit.enable = true;
+  security.polkit.enable = lib.mkDefault true;
 
   services = {
-    upower.enable = true;
-    gnome.gnome-keyring.enable = true;
-
-    pipewire.wireplumber.enable = true;
-
-    geoclue2 = {
-      enable = true;
-      enableDemoAgent = true;
-    };
+    upower.enable = lib.mkDefault true;
+    gnome.gnome-keyring.enable = lib.mkDefault true;
+    pipewire.wireplumber.enable = lib.mkDefault true;
+    geoclue2.enable = lib.mkDefault true;
   };
 
-  # ── Hardware access ──────────────────────
-
-  hardware.i2c.enable = true;
+  hardware.i2c.enable = lib.mkDefault true;
 
   boot.kernelModules = [
     "uinput"
   ];
 
-  programs = {
-    ydotool.enable = true;
-    hyprlock.enable = true;
-  };
-
-
-  # ── Desktop portals ──────────────────────
-
-  xdg.portal = {
-    enable = true;
-
-    extraPortals = with pkgs; [
-      xdg-desktop-portal-gtk
-      kdePackages.xdg-desktop-portal-kde
-    ];
-  };
-
-  # ── System utilities ──────────────────────
+  programs.ydotool.enable = lib.mkDefault true;
 
   environment.systemPackages = with pkgs; [
-    # Hardware
     brightnessctl
     ddcutil
-
-    # Authentication
-
-    # Desktop integration
     libnotify
     libdbusmenu-gtk3
     glib
     gsettings-desktop-schemas
     xdg-user-dirs
-
-    # KDE utilities
     kdePackages.kconfig
     kdePackages.kcmutils
   ];
 
-  # ── Fonts ────────────────────────────────
-
   fonts = {
-    fontconfig.enable = true;
+    fontconfig.enable = lib.mkDefault true;
 
     packages = with pkgs; [
       nerd-fonts.jetbrains-mono

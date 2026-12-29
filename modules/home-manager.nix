@@ -1,8 +1,6 @@
-
 {
   quickshell,
   breeze-plus-src,
-  end4-src,
   end4-pc-src,
   flakeSource,
 }:
@@ -13,7 +11,7 @@ let
   cfg = config.programs.end4;
 
   sources = import ../packages/sources.nix {
-    inherit pkgs end4-src end4-pc-src;
+    inherit pkgs end4-pc-src;
   };
 
   installer = import ../packages/install.nix {
@@ -24,47 +22,36 @@ let
     inherit pkgs flakeSource;
   };
 
-  switcher = import ../packages/switch.nix {
-    inherit pkgs;
-  };
-
   updater = pkgs.writeShellScriptBin "end4-update" ''
     exec ${pkgs.bash}/bin/bash -c \
       ${lib.escapeShellArg cfg.updateCommand}
   '';
+
+  startEnd4 = pkgs.writeShellApplication {
+    name = "livara-start-end4";
+    runtimeInputs = [ pkgs.util-linux ];
+    text = ''
+      exec flock -n "''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/end4-livara.lock" end4-run qs -c end4-pC
+    '';
+  };
+
+  end4Ctl = pkgs.writeShellScriptBin "end4-ctl" ''
+    exec end4-run qs -c end4-pC ipc call "$@"
+  '';
 in
 {
   options.programs.end4 = {
-    enable = lib.mkEnableOption "end-4 user environment";
-
-    variant = lib.mkOption {
-      type = lib.types.enum [
-        "original"
-        "pc"
-        "both"
-      ];
-
-      default = "original";
-
-      description = "End-4 variants to install.";
-    };
+    enable = lib.mkEnableOption "end4-pC user environment";
 
     installDotfiles = lib.mkOption {
       type = lib.types.bool;
       default = true;
-
-      description = "Initialize missing writable dotfiles.";
+      description = "Initialize ~/.config/quickshell/end4-pC when missing.";
     };
 
     updateCommand = lib.mkOption {
       type = lib.types.str;
-
-      default = ''
-        ${pkgs.libnotify}/bin/notify-send \
-          "NixOS update" \
-          "Use your system configuration's update command."
-      '';
-
+      default = "cd ~/.config/nix-conf && ./install.sh";
       description = "Command executed by the update button.";
     };
   };
@@ -91,7 +78,8 @@ in
         updater
         installer
         pythonSetup
-        switcher
+        startEnd4
+        end4Ctl
       ];
 
       home.activation.installEnd4 =
@@ -100,8 +88,8 @@ in
             [ "writeBoundary" "linkGeneration" ] ''
               run ${pkgs.coreutils}/bin/env \
                 XDG_CONFIG_HOME=${lib.escapeShellArg config.xdg.configHome} \
-                XDG_DATA_HOME=${lib.escapeShellArg config.xdg.dataHome} \
-                ${installer}/bin/end4-install ${cfg.variant}
+                XDG_STATE_HOME=${lib.escapeShellArg config.xdg.stateHome} \
+                ${installer}/bin/end4-install
             ''
         );
     }

@@ -1,18 +1,14 @@
-{ config, pkgs, ... }:
+{ config, pkgs, lib, ... }:
 
 let
   schemas = pkgs.gsettings-desktop-schemas;
 in
 {
-  programs.dconf.enable = true;
+  programs.dconf.enable = lib.mkDefault true;
 
   security.polkit = {
-    enable = true;
-    enablePkexecWrapper = true;
-  };
-
-  environment.sessionVariables = {
-    GSETTINGS_SCHEMA_DIR = "/etc/end4/gsettings-schemas";
+    enable = lib.mkDefault true;
+    enablePkexecWrapper = lib.mkDefault true;
   };
 
   environment.systemPackages = with pkgs; [

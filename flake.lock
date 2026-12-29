@@ -33,47 +33,6 @@
         "type": "github"
       }
     },
-    "end4-src": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1796554577,
-        "narHash": "sha256-ChdFh2FaLUeMCAyUVfPSJGaUrGWFhyWCivVG6/nz2Cc=",
-        "ref": "main",
-        "rev": "cbd6bd02f80547431d0e68b095f1d3ae4aeab201",
-        "revCount": 6344,
-        "submodules": true,
-        "type": "git",
-        "url": "https://github.com/end-4/dots-hyprland.git"
-      },
-      "original": {
-        "ref": "main",
-        "rev": "cbd6bd02f80547431d0e68b095f1d3ae4aeab201",
-        "submodules": true,
-        "type": "git",
-        "url": "https://github.com/end-4/dots-hyprland.git"
-      }
-    },
-    "home-manager": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1796531802,
-        "narHash": "sha256-+nReW9+RcOIYXKHUa+m5IqMbUGK+EZjpd1BUzhmW5b4=",
-        "owner": "nix-community",
-        "repo": "home-manager",
-        "rev": "5c6bfac978daf0f4a5654229381c03e61343229e",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nix-community",
-        "ref": "release-26.11",
-        "repo": "home-manager",
-        "type": "github"
-      }
-    },
     "microtex-src": {
       "flake": false,
       "locked": {
@@ -92,16 +51,18 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1796465000,
-        "narHash": "sha256-hCvvJHIIXqLkWF3s8ea3wXsDV8QvGEtaSucBEtKTRHg=",
-        "rev": "c8885d2a398f53541d10ffc942829889bb43c941",
-        "type": "tarball",
-        "url": "https://releases.nixos.org/nixos/26.11/nixos-26.11.1344.c8885d2a398f/nixexprs.tar.zst"
+        "lastModified": 1798465808,
+        "narHash": "sha256-5MIUMnEVzI7fB5zVYtp7fVQCyDzDlwexov826oEZs/E=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "c4761e97a7a1219b83355ea42658cecc5f6d9b40",
+        "type": "github"
       },
       "original": {
-        "id": "nixpkgs",
-        "ref": "nixos-26.11",
-        "type": "indirect"
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
       }
     },
     "quickshell": {
@@ -125,8 +86,6 @@
       "inputs": {
         "breeze-plus-src": "breeze-plus-src",
         "end4-pc-src": "end4-pc-src",
-        "end4-src": "end4-src",
-        "home-manager": "home-manager",
         "microtex-src": "microtex-src",
         "nixpkgs": "nixpkgs",
         "quickshell": "quickshell"
