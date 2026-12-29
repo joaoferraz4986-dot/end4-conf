@@ -18,6 +18,10 @@ let
     inherit pkgs sources;
   };
 
+  presetsInstaller = import ../packages/install-presets.nix {
+    inherit pkgs;
+  };
+
   pythonSetup = import ../packages/python-setup.nix {
     inherit pkgs flakeSource;
   };
@@ -77,6 +81,7 @@ in
       home.packages = [
         updater
         installer
+        presetsInstaller
         pythonSetup
         startEnd4
         end4Ctl

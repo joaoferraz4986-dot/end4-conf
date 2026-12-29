@@ -62,6 +62,10 @@
         inherit pkgs sources;
       };
 
+      end4-install-presets = import ./packages/install-presets.nix {
+        inherit pkgs;
+      };
+
       end4-fonts = import ./packages/fonts.nix {
         inherit pkgs;
       };
@@ -85,14 +89,22 @@
       test -f "${./matugen/templates/neovim.lua}"
       test -f "${./matugen/templates/btop.theme}"
       test -f "${./matugen/templates/vesktop.css}"
+      test -f "${./matugen/templates/kde/kde-material-you-colors-wrapper.sh}"
       grep -Fq 'QUICKSHELL_CONFIG_NAME="end4-pC"' "${sources.end4-pc}/scripts/colors/switchwall.sh"
       grep -Fq 'QUICKSHELL_CONFIG_NAME="end4-pC"' "${sources.end4-pc}/scripts/colors/applycolor.sh"
+      grep -Fq 'onlinePresets: true' "${sources.end4-pc}/modules/common/Config.qml"
+      ! grep -Fq '["dolphin",' "${sources.end4-pc}/modules/ii/bar/AvatarPopup.qml"
+      ! grep -Fq '["dolphin",' "${sources.end4-pc}/modules/ii/settings/pages/Profile.qml"
+      ! grep -Fq '"kitty", "--hold"' "${sources.end4-pc}/modules/ii/bar/UpdatesCount.qml"
+      ! grep -Fq '"kitty", "--hold"' "${sources.end4-pc}/services/DotsUpdater.qml"
       grep -Fq 'target: "search"' "${sources.end4-pc}/modules/ii/overview/Overview.qml"
       grep -Fq 'target: "wallpaperSelector"' "${sources.end4-pc}/modules/ii/wallpaperSelector/WallpaperSelector.qml"
       grep -Fq 'target: "region"' "${sources.end4-pc}/modules/ii/regionSelector/RegionSelector.qml"
       grep -Fq 'target: "settings"' "${sources.end4-pc}/modules/ii/settings/Settings.qml"
       ${pkgs.bash}/bin/bash -n ${./scripts/install-dotfiles.sh}
+      ${pkgs.bash}/bin/bash -n ${./scripts/install-presets.sh}
       ${pkgs.bash}/bin/bash -n ${./scripts/setup-end4-python.sh}
+      ${pkgs.bash}/bin/bash -n ${./matugen/templates/kde/kde-material-you-colors-wrapper.sh}
       touch "$out"
     '';
   };

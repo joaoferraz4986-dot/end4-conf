@@ -17,6 +17,7 @@
     jq
     rsync
     yq-go
+    unzip
 
     # Audio, media & capture
     cava

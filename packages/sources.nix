@@ -30,13 +30,19 @@ in
       fi
     done
 
-    python3 - "$out/scripts/colors/switchwall.sh" <<'PY'
+    python3 - "$out" <<'PY'
 import sys
 from pathlib import Path
 
-path = Path(sys.argv[1])
-text = path.read_text()
+root = Path(sys.argv[1])
 
+def replace_exact(rel: str, old: str, new: str) -> None:
+    p = root / rel
+    text = p.read_text()
+    assert old in text, f"Expected snippet not found in {rel}: {old!r}"
+    p.write_text(text.replace(old, new, 1))
+
+# switchwall.sh: guard venv activation and support Niri outputs.
 old_venv = """    source "$(eval echo $ILLOGICAL_IMPULSE_VIRTUAL_ENV)/bin/activate"
 
     if [[ -n "$colors_lock_flag" ]]; then
@@ -76,19 +82,66 @@ new_venv = """    venv_dir="$(eval echo "$ILLOGICAL_IMPULSE_VIRTUAL_ENV")"
         update_icon_scheme "$mode_flag" || true
     fi"""
 
-assert old_venv in text, "venv block not found in switchwall.sh"
-text = text.replace(old_venv, new_venv, 1)
+replace_exact("scripts/colors/switchwall.sh", old_venv, new_venv)
+replace_exact(
+    "scripts/colors/switchwall.sh",
+    '    max_width_desired="$(hyprctl monitors -j | jq \'([.[].width] | min)\' | xargs)"\n'
+    '    max_height_desired="$(hyprctl monitors -j | jq \'([.[].height] | min)\' | xargs)"',
+    '    max_width_desired="$( (hyprctl monitors -j 2>/dev/null | jq \'([.[].width] | min)\' || niri msg -j outputs 2>/dev/null | jq \'[.[] | .logical.width] | min\' || echo 1920) | xargs )"\n'
+    '    max_height_desired="$( (hyprctl monitors -j 2>/dev/null | jq \'([.[].height] | min)\' || niri msg -j outputs 2>/dev/null | jq \'[.[] | .logical.height] | min\' || echo 1080) | xargs )"',
+)
 
-old_dims = """    max_width_desired="$(hyprctl monitors -j | jq '([.[].width] | min)' | xargs)"
-    max_height_desired="$(hyprctl monitors -j | jq '([.[].height] | min)' | xargs)" """.rstrip()
+# Replace hardcoded dolphin / kitty / fish references in QMLs.
+replace_exact("modules/ii/bar/AvatarPopup.qml", '["dolphin",', '["nautilus",')
+replace_exact("modules/ii/settings/pages/Profile.qml", '["dolphin",', '["nautilus",')
+replace_exact(
+    "modules/ii/bar/UpdatesCount.qml",
+    'command: ["kitty", "--hold", "end4-update"]',
+    'command: ["wezterm", "start", "--always-new-process", "--", "end4-update"]',
+)
+replace_exact(
+    "services/DotsUpdater.qml",
+    '"kitty", "--hold", "end4-update"',
+    '"wezterm", "start", "--always-new-process", "--", "end4-update"',
+)
+replace_exact(
+    "services/LauncherSearch.qml",
+    "fish -C '",
+    "start --always-new-process -- zsh -c '",
+)
 
-new_dims = """    max_width_desired="$( (hyprctl monitors -j 2>/dev/null | jq '([.[].width] | min)' || niri msg -j outputs 2>/dev/null | jq '[.[] | .logical.width] | min' || echo 1920) | xargs )"
-    max_height_desired="$( (hyprctl monitors -j 2>/dev/null | jq '([.[].height] | min)' || niri msg -j outputs 2>/dev/null | jq '[.[] | .logical.height] | min' || echo 1080) | xargs )" """.rstrip()
-
-assert old_dims in text, "hyprctl monitor dims block not found in switchwall.sh"
-text = text.replace(old_dims, new_dims, 1)
-
-path.write_text(text)
+# Update Config.qml defaults for Livara / Niri.
+replace_exact("modules/common/Config.qml", "property bool onlinePresets: false", "property bool onlinePresets: true")
+replace_exact(
+    "modules/common/Config.qml",
+    'property string changePassword: "kitty -1 --hold=yes fish -i -c \'passwd\'"',
+    'property string changePassword: "wezterm start --always-new-process -- passwd"',
+)
+replace_exact(
+    "modules/common/Config.qml",
+    'property string terminal: "kitty -1"',
+    'property string terminal: "wezterm"',
+)
+replace_exact(
+    "modules/common/Config.qml",
+    'property string update: "kitty --hold end4-update"',
+    'property string update: "wezterm start --always-new-process -- end4-update"',
+)
+replace_exact(
+    "modules/common/Config.qml",
+    'property string volumeMixer: `~/.config/hypr/hyprland/scripts/launch_first_available.sh "pavucontrol-qt" "pavucontrol"`',
+    'property string volumeMixer: "pavucontrol"',
+)
+replace_exact(
+    "modules/common/Config.qml",
+    '"org.kde.dolphin", "kitty",]',
+    '"org.gnome.Nautilus", "wezterm",]',
+)
+replace_exact(
+    "modules/common/Config.qml",
+    '[ "org.kde.dolphin", "kitty", "cmake-gui"]',
+    '[ "org.gnome.Nautilus", "wezterm", "cmake-gui"]',
+)
 PY
   '';
 }

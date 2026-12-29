@@ -19,7 +19,7 @@ COLORS_JSON="$STATE/quickshell/user/generated/colors.json"
 
 mkdir -p \
   "$CONFIG/quickshell" \
-  "$CONFIG/illogical-impulse" \
+  "$CONFIG/illogical-impulse/presets" \
   "$CONFIG/gtk-3.0" \
   "$CONFIG/gtk-4.0" \
   "$CONFIG/wezterm/colors" \
@@ -51,7 +51,11 @@ install_dir() {
 install_dir "$PC" "$TARGET"
 install_dir "$MATUGEN_SRC" "$MATUGEN_TARGET"
 
-# Patch broken default app commands (kitty / Hyprland launcher) if still set.
+if [[ -f "$MATUGEN_TARGET/templates/kde/kde-material-you-colors-wrapper.sh" ]]; then
+  chmod +x "$MATUGEN_TARGET/templates/kde/kde-material-you-colors-wrapper.sh"
+fi
+
+# Patch broken default app commands and enable online preset gallery.
 if [[ -f "$SHELL_CFG" ]]; then
   tmp="$(mktemp)"
   jq '
@@ -59,7 +63,8 @@ if [[ -f "$SHELL_CFG" ]]; then
     .apps.update = (if .apps.update == "kitty --hold end4-update" then "wezterm start --always-new-process -- end4-update" else .apps.update end) |
     .apps.changePassword = (if (.apps.changePassword // "" | contains("kitty")) then "wezterm start --always-new-process -- passwd" else .apps.changePassword end) |
     .apps.volumeMixer = (if (.apps.volumeMixer // "" | contains("launch_first_available.sh")) then "pavucontrol" else .apps.volumeMixer end) |
-    .apps.taskManager = (if .apps.taskManager == "plasma-systemmonitor --page-name Processes" then "wezterm start --always-new-process -- btop" else .apps.taskManager end)
+    .apps.taskManager = (if .apps.taskManager == "plasma-systemmonitor --page-name Processes" then "wezterm start --always-new-process -- btop" else .apps.taskManager end) |
+    .profile.onlinePresets = true
   ' "$SHELL_CFG" > "$tmp" && mv "$tmp" "$SHELL_CFG"
 fi
 
