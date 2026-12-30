@@ -752,6 +752,353 @@ replace_exact(
     "                && loaderDelegate.enableLoading\n"
     "                && !root.presetRemounting",
 )
+
+# Flush Config.json before saving/overwriting presets so a single overwrite captures recent edits.
+replace_exact(
+    "modules/common/Config.qml",
+    "    Timer {\n"
+    "        id: fileReloadTimer",
+    "    function flush() {\n"
+    "        fileWriteTimer.stop()\n"
+    "        if (!root.blockWrites) configFileView.writeAdapter()\n"
+    "    }\n\n"
+    "    Timer {\n"
+    "        id: fileReloadTimer",
+)
+replace_exact(
+    "services/Presets.qml",
+    "    Process {\n"
+    "        id: overwriteProc\n"
+    "        onExited: root.refresh()\n"
+    "    }",
+    "    Process {\n"
+    "        id: overwriteProc\n"
+    "        onExited: root.refresh()\n"
+    "    }\n\n"
+    "    Timer {\n"
+    "        id: pendingSaveTimer\n"
+    "        interval: 60\n"
+    "        repeat: false\n"
+    "        property var pendingCmd: []\n"
+    "        property bool isOverwrite: false\n"
+    "        onTriggered: {\n"
+    "            if (pendingSaveTimer.pendingCmd.length === 0) return\n"
+    "            if (pendingSaveTimer.isOverwrite) {\n"
+    "                overwriteProc.command = pendingSaveTimer.pendingCmd\n"
+    "                overwriteProc.running = true\n"
+    "            } else {\n"
+    "                saveProc.command = pendingSaveTimer.pendingCmd\n"
+    "                saveProc.running = true\n"
+    "            }\n"
+    "        }\n"
+    "    }",
+)
+replace_exact(
+    "services/Presets.qml",
+    '        saveProc.command = ["bash", Directories.presetsScriptPath, "--save", name, description]\n'
+    "        saveProc.running = true",
+    "        Config.flush()\n"
+    '        pendingSaveTimer.pendingCmd = ["bash", Directories.presetsScriptPath, "--save", name, description]\n'
+    "        pendingSaveTimer.isOverwrite = false\n"
+    "        pendingSaveTimer.restart()",
+)
+replace_exact(
+    "services/Presets.qml",
+    '        overwriteProc.command = ["bash", Directories.presetsScriptPath, "--save", name]\n'
+    "        overwriteProc.running = true",
+    "        Config.flush()\n"
+    '        pendingSaveTimer.pendingCmd = ["bash", Directories.presetsScriptPath, "--save", name]\n'
+    "        pendingSaveTimer.isOverwrite = true\n"
+    "        pendingSaveTimer.restart()",
+)
+
+# Invisible vertical scroll on normal Settings nav rail.
+replace_exact(
+    "modules/ii/settings/SettingsContent.qml",
+    "                    NavigationRailTabArray {\n"
+    "                        currentIndex: root.currentPage\n"
+    "                        expanded: navRail.expanded\n"
+    '                        colToggled: root.showingProfile ? "transparent" : Appearance.colors.colSecondaryContainer',
+    "                    Flickable {\n"
+    "                        id: navRailFlick\n"
+    "                        Layout.fillWidth: true\n"
+    "                        Layout.fillHeight: true\n"
+    "                        clip: true\n"
+    "                        contentWidth: width\n"
+    "                        contentHeight: navTabArray.implicitHeight + 12\n"
+    "                        flickableDirection: Flickable.VerticalFlick\n"
+    "                        boundsBehavior: Flickable.StopAtBounds\n\n"
+    "                        WheelHandler {\n"
+    "                            enabled: navRailFlick.contentHeight > navRailFlick.height\n"
+    "                            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad\n"
+    "                            onWheel: event => {\n"
+    "                                const delta = Math.abs(event.angleDelta.y) > 0 ? event.angleDelta.y : event.angleDelta.x;\n"
+    "                                navRailFlick.contentY = Math.max(0, Math.min(navRailFlick.contentHeight - navRailFlick.height, navRailFlick.contentY - delta));\n"
+    "                            }\n"
+    "                        }\n\n"
+    "                        NavigationRailTabArray {\n"
+    "                            id: navTabArray\n"
+    "                            width: navRailFlick.width\n"
+    "                            currentIndex: root.currentPage\n"
+    "                            expanded: navRail.expanded\n"
+    '                            colToggled: root.showingProfile ? "transparent" : Appearance.colors.colSecondaryContainer',
+)
+replace_exact(
+    "modules/ii/settings/SettingsContent.qml",
+    "                                showToggledHighlight: false\n"
+    "                            }\n"
+    "                        }\n"
+    "                    }\n"
+    "                }\n"
+    "            }",
+    "                                showToggledHighlight: false\n"
+    "                            }\n"
+    "                        }\n"
+    "                        }\n"
+    "                    }\n"
+    "                }\n"
+    "            }",
+)
+
+# Dashboard responsiveness & invisible scroll on Dashboard group rail.
+replace_exact(
+    "modules/ii/settings/Dashboard.qml",
+    "            minimumSize: Qt.size(900, 600)",
+    "            minimumSize: Qt.size(640, 480)",
+)
+replace_exact(
+    "modules/ii/settings/DashboardGroupRail.qml",
+    "    readonly property real boxSize: Math.max(44, Math.min(64, (height - minGap * (groups.length - 1)) / Math.max(1, groups.length)))\n\n"
+    "    signal picked(string id)\n\n"
+    "    spacing: groups.length > 1 ? Math.min(maxGap, Math.max(minGap, (height - boxSize * groups.length) / (groups.length - 1))) : 0",
+    "    readonly property real boxSize: 56\n"
+    "    implicitHeight: groups.length * boxSize + Math.max(0, groups.length - 1) * spacing + 12\n\n"
+    "    signal picked(string id)\n\n"
+    "    spacing: 8",
+)
+replace_exact(
+    "modules/ii/settings/DashboardSettingsPage.qml",
+    "    readonly property real rowHeight: 140\n"
+    "    readonly property real headerHeight: 36\n"
+    "    readonly property real gap: 12",
+    "    readonly property real rowHeight: 140\n"
+    "    readonly property real headerHeight: 36\n"
+    "    readonly property real gap: 12\n"
+    "    readonly property int gridCols: (flick.width > 0 && flick.width < 660) ? 2 : 4",
+)
+replace_exact(
+    "modules/ii/settings/DashboardSettingsPage.qml",
+    "        tall.forEach(card => placed.push({ entry: card, w: 3, h: spanOf(card)[1] }));\n"
+    "        side.forEach(card => placed.push({ entry: card, w: 1, h: 1 }));\n"
+    "        let remaining = capacity;\n"
+    "        let rowStart = placed.length;\n"
+    "        const ghosts = wides.length === 0 ? enables.map(() => ({ ghost: true })) : [];\n"
+    "        fulls.concat(ghosts, wides, smalls).forEach(card => {\n"
+    "            const span = card.ghost ? 1 : spanOf(card)[0];",
+    "        tall.forEach(card => placed.push({ entry: card, w: Math.min(3, capacity), h: spanOf(card)[1] }));\n"
+    "        side.forEach(card => placed.push({ entry: card, w: 1, h: 1 }));\n"
+    "        let remaining = capacity;\n"
+    "        let rowStart = placed.length;\n"
+    "        const ghosts = wides.length === 0 ? enables.map(() => ({ ghost: true })) : [];\n"
+    "        fulls.concat(ghosts, wides, smalls).forEach(card => {\n"
+    "            const span = card.ghost ? 1 : Math.min(spanOf(card)[0], capacity);",
+)
+replace_exact(
+    "modules/ii/settings/DashboardSettingsPage.qml",
+    "    function computeLayout(tokens) {\n"
+    "        const items = [];",
+    "    function computeLayout(tokens) {\n"
+    "        const cols = root.gridCols;\n"
+    "        const items = [];",
+)
+replace_exact(
+    "modules/ii/settings/DashboardSettingsPage.qml",
+    '                if (header) items.push({ entry: header, w: 4, h: 1, header: true });\n'
+    "                packRows(groups[groupId], 4).forEach(p => items.push(p));",
+    '                if (header) items.push({ entry: header, w: cols, h: 1, header: true });\n'
+    "                packRows(groups[groupId], cols).forEach(p => items.push(p));",
+)
+replace_exact(
+    "modules/ii/settings/DashboardSettingsPage.qml",
+    '                    items.push({ entry: e, w: 4, h: 1, header: true });\n'
+    "                    const cards = [];\n"
+    "                    i++;\n"
+    '                    while (i < allEntries.length && allEntries[i].kind === "card") {\n'
+    "                        if (isVisibleEntry(allEntries[i])) cards.push(allEntries[i]);\n"
+    "                        i++;\n"
+    "                    }\n"
+    "                    packRows(cards, 4).forEach(p => items.push(p));\n"
+    "                } else {\n"
+    "                    const s = spanOf(e);\n"
+    "                    items.push({ entry: e, w: s[0], h: s[1] });",
+    '                    items.push({ entry: e, w: cols, h: 1, header: true });\n'
+    "                    const cards = [];\n"
+    "                    i++;\n"
+    '                    while (i < allEntries.length && allEntries[i].kind === "card") {\n'
+    "                        if (isVisibleEntry(allEntries[i])) cards.push(allEntries[i]);\n"
+    "                        i++;\n"
+    "                    }\n"
+    "                    packRows(cards, cols).forEach(p => items.push(p));\n"
+    "                } else {\n"
+    "                    const s = spanOf(e);\n"
+    "                    items.push({ entry: e, w: Math.min(s[0], cols), h: s[1] });",
+)
+replace_exact(
+    "modules/ii/settings/DashboardSettingsPage.qml",
+    "                occ.push([false, false, false, false]);",
+    "                occ.push(Array(cols).fill(false));",
+)
+replace_exact(
+    "modules/ii/settings/DashboardSettingsPage.qml",
+    "                occ[r] = [true, true, true, true];\n"
+    "                rowH[r] = headerHeight;\n"
+    "                map[it.entry.id] = { col: 0, row: r, w: 4, h: 1, header: true };",
+    "                occ[r] = Array(cols).fill(true);\n"
+    "                rowH[r] = headerHeight;\n"
+    "                map[it.entry.id] = { col: 0, row: r, w: cols, h: 1, header: true };",
+)
+replace_exact(
+    "modules/ii/settings/DashboardSettingsPage.qml",
+    "                for (let c = 0; c + it.w <= 4; c++) {",
+    "                for (let c = 0; c + it.w <= cols; c++) {",
+)
+replace_exact(
+    "modules/ii/settings/DashboardSettingsPage.qml",
+    "                    if (r + dr >= occ.length || c + dc < 0 || c + dc > 3 || occ[r + dr][c + dc]) return false;",
+    "                    if (r + dr >= occ.length || c + dc < 0 || c + dc >= cols || occ[r + dr][c + dc]) return false;",
+)
+replace_exact(
+    "modules/ii/settings/DashboardSettingsPage.qml",
+    "        DashboardGroupRail {\n"
+    "            id: rail\n"
+    "            anchors.left: parent.left\n"
+    "            anchors.top: parent.top\n"
+    "            anchors.bottom: parent.bottom\n"
+    "            width: 70\n"
+    "            groups: root.railGroups\n"
+    "            current: root.group\n"
+    "            dimmed: root.railDimmed\n"
+    "            onPicked: id => { GlobalStates.dashboardGroup = id; }\n"
+    "        }\n\n"
+    "        Flickable {\n"
+    "            id: chipsRow\n"
+    "            anchors.left: rail.right",
+    "        Flickable {\n"
+    "            id: railFlick\n"
+    "            anchors.left: parent.left\n"
+    "            anchors.top: parent.top\n"
+    "            anchors.bottom: parent.bottom\n"
+    "            width: 74\n"
+    "            clip: true\n"
+    "            contentWidth: width\n"
+    "            contentHeight: rail.implicitHeight\n"
+    "            flickableDirection: Flickable.VerticalFlick\n"
+    "            boundsBehavior: Flickable.StopAtBounds\n\n"
+    "            WheelHandler {\n"
+    "                enabled: railFlick.contentHeight > railFlick.height\n"
+    "                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad\n"
+    "                onWheel: event => {\n"
+    "                    const delta = Math.abs(event.angleDelta.y) > 0 ? event.angleDelta.y : event.angleDelta.x;\n"
+    "                    railFlick.contentY = Math.max(0, Math.min(railFlick.contentHeight - railFlick.height, railFlick.contentY - delta));\n"
+    "                }\n"
+    "            }\n\n"
+    "            DashboardGroupRail {\n"
+    "                id: rail\n"
+    "                width: railFlick.width\n"
+    "                height: Math.max(railFlick.height, implicitHeight)\n"
+    "                groups: root.railGroups\n"
+    "                current: root.group\n"
+    "                dimmed: root.railDimmed\n"
+    "                onPicked: id => { GlobalStates.dashboardGroup = id; }\n"
+    "            }\n"
+    "        }\n\n"
+    "        Flickable {\n"
+    "            id: chipsRow\n"
+    "            anchors.left: railFlick.right",
+)
+replace_exact(
+    "modules/ii/settings/DashboardSettingsPage.qml",
+    "        Flickable {\n"
+    "            id: flick\n"
+    "            anchors.left: rail.right",
+    "        Flickable {\n"
+    "            id: flick\n"
+    "            anchors.left: railFlick.right",
+)
+replace_exact(
+    "modules/ii/settings/DashboardSettingsPage.qml",
+    "                        readonly property real colW: (canvas.width - root.gap * 3) / 4",
+    "                        readonly property real colW: (canvas.width - root.gap * (root.gridCols - 1)) / root.gridCols",
+)
+
+# Invisible vertical scroll on top-right sidebar (so calendar never pushes elements out of frame).
+replace_exact(
+    "modules/common/widgets/ReorderableColumn.qml",
+    '    property string fillKey: ""\n'
+    "    property real fillMinHeight: 60",
+    '    property string fillKey: ""\n'
+    "    property real fillMinHeight: 60\n"
+    "    property real viewportHeight: height",
+)
+replace_exact(
+    "modules/common/widgets/ReorderableColumn.qml",
+    "        const remaining = root.height - others - Math.max(0, keys.length - 1) * root.itemSpacing\n"
+    "        return Math.max(root.fillMinHeight, remaining)\n"
+    "    }",
+    "        const remaining = root.viewportHeight - others - Math.max(0, keys.length - 1) * root.itemSpacing\n"
+    "        return Math.max(root.fillMinHeight, remaining)\n"
+    "    }\n\n"
+    "    readonly property real totalHeight: {\n"
+    "        const keys = root.shownKeys()\n"
+    "        let total = 0\n"
+    "        for (let i = 0; i < keys.length; i++) total += root.effectiveHeight(keys[i])\n"
+    "        return total + Math.max(0, keys.length - 1) * root.itemSpacing\n"
+    "    }",
+)
+replace_exact(
+    "modules/ii/sidebarRight/SidebarRightContent.qml",
+    "        ReorderableColumn {\n"
+    "            id: sectionColumn\n"
+    "            anchors.fill: parent\n"
+    "            anchors.margins: sidebarPadding\n"
+    "            itemSpacing: sidebarPadding\n"
+    "            order: root.sectionOrder\n"
+    '            editMode: root.editMode && root.editTab === "layout"\n'
+    '            fillKey: "notifications"\n'
+    "            fillMinHeight: 120\n"
+    "            onReordered: newOrder => Config.options.sidebar.sectionOrder = newOrder\n"
+    "            componentForKey: key => root.sectionComponents[key] ?? null\n"
+    "            isKeyActive: key => root.sectionActive(key)\n"
+    "        }",
+    "        Flickable {\n"
+    "            id: sidebarFlick\n"
+    "            anchors.fill: parent\n"
+    "            anchors.margins: sidebarPadding\n"
+    "            clip: true\n"
+    "            contentWidth: width\n"
+    "            contentHeight: Math.max(height, sectionColumn.totalHeight)\n"
+    "            flickableDirection: Flickable.VerticalFlick\n"
+    "            boundsBehavior: Flickable.StopAtBounds\n"
+    "            interactive: !root.editMode\n\n"
+    "            TouchpadScrollArea {\n"
+    "                flickable: sidebarFlick\n"
+    "            }\n\n"
+    "            ReorderableColumn {\n"
+    "                id: sectionColumn\n"
+    "                width: sidebarFlick.width\n"
+    "                height: Math.max(sidebarFlick.height, totalHeight)\n"
+    "                viewportHeight: sidebarFlick.height\n"
+    "                itemSpacing: sidebarPadding\n"
+    "                order: root.sectionOrder\n"
+    '                editMode: root.editMode && root.editTab === "layout"\n'
+    '                fillKey: "notifications"\n'
+    "                fillMinHeight: 120\n"
+    "                onReordered: newOrder => Config.options.sidebar.sectionOrder = newOrder\n"
+    "                componentForKey: key => root.sectionComponents[key] ?? null\n"
+    "                isKeyActive: key => root.sectionActive(key)\n"
+    "            }\n"
+    "        }",
+)
 PY
   '';
 }
