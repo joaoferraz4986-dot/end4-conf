@@ -60,7 +60,7 @@ m3_color() {
 # Validate required Material 3 keys from end4-pC / Matugen colors.json.
 for key in background on_background surface on_surface surface_variant on_surface_variant \
   surface_container_lowest surface_container_low surface_container surface_container_high \
-  surface_container_highest surface_bright primary primary_container on_primary \
+  surface_container_highest surface_bright primary primary_container on_primary primary_fixed_dim \
   secondary secondary_container on_secondary tertiary tertiary_container on_tertiary \
   error on_error outline outline_variant; do
   m3_color "$key" >/dev/null
@@ -70,7 +70,6 @@ primary_hex="$(m3_color primary)"
 secondary_hex="$(m3_color secondary)"
 tertiary_hex="$(m3_color tertiary)"
 error_hex="$(m3_color error)"
-prim_fixed_hex="$(m3_color primary_fixed_dim)"
 tert_fixed_hex="$(m3_color tertiary_fixed)"
 sec_fixed_hex="$(m3_color secondary_fixed_dim)"
 
