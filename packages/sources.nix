@@ -884,7 +884,7 @@ replace_exact(
     "    readonly property real rowHeight: 140\n"
     "    readonly property real headerHeight: 36\n"
     "    readonly property real gap: 12\n"
-    "    readonly property int gridCols: (flick.width > 0 && flick.width < 660) ? 2 : 4",
+    "    readonly property int gridCols: (flick.width > 0 && flick.width < 760) ? 2 : 4",
 )
 replace_exact(
     "modules/ii/settings/DashboardSettingsPage.qml",
@@ -1098,6 +1098,298 @@ replace_exact(
     "                isKeyActive: key => root.sectionActive(key)\n"
     "            }\n"
     "        }",
+)
+
+# Dashboard text overflow & narrow-window responsiveness across Settings, Media, Wallpapers, Home, and header bar.
+replace_exact(
+    "modules/common/widgets/DashboardCard.qml",
+    "    radius: cardRadius",
+    "    radius: cardRadius\n"
+    "    clip: true",
+)
+
+replace_exact(
+    "modules/ii/settings/DashboardContent.qml",
+    "                    StyledText {\n"
+    "                        text: SystemInfo.distroName\n"
+    "                        font.pixelSize: Appearance.font.pixelSize.normal\n"
+    "                        font.weight: Font.Medium\n"
+    "                        color: ui.fgSurface\n"
+    "                    }",
+    "                    StyledText {\n"
+    "                        visible: headerBar.width >= 880\n"
+    "                        text: SystemInfo.distroName\n"
+    "                        font.pixelSize: Appearance.font.pixelSize.normal\n"
+    "                        font.weight: Font.Medium\n"
+    "                        color: ui.fgSurface\n"
+    "                    }",
+)
+
+replace_exact(
+    "modules/ii/settings/DashboardSelectCard.qml",
+    "                    Layout.fillWidth: true\n"
+    "                    Layout.preferredWidth: implicitWidth\n"
+    "                    implicitHeight: 44\n"
+    "                    horizontalPadding: 20",
+    "                    Layout.fillWidth: true\n"
+    "                    Layout.preferredWidth: 1\n"
+    "                    implicitHeight: 44\n"
+    "                    horizontalPadding: 8\n"
+    "                    clip: true",
+)
+replace_exact(
+    "modules/ii/settings/DashboardSelectCard.qml",
+    "                        RowLayout {\n"
+    "                            id: optionRow\n"
+    "                            anchors.centerIn: parent\n"
+    "                            spacing: 6",
+    "                        RowLayout {\n"
+    "                            id: optionRow\n"
+    "                            anchors.centerIn: parent\n"
+    "                            width: Math.min(implicitWidth, parent.width)\n"
+    "                            spacing: 6",
+)
+replace_exact(
+    "modules/ii/settings/DashboardSelectCard.qml",
+    "                            StyledText {\n"
+    "                                text: option.modelData.displayName\n"
+    "                                font.pixelSize: Appearance.font.pixelSize.small\n"
+    "                                font.weight: Font.Medium\n"
+    "                                color: option.selected ? Appearance.colors.colOnTertiary : Appearance.colors.colOnTertiaryContainer\n"
+    "                            }",
+    "                            StyledText {\n"
+    "                                Layout.fillWidth: true\n"
+    "                                elide: Text.ElideRight\n"
+    "                                text: option.modelData.displayName\n"
+    "                                font.pixelSize: Appearance.font.pixelSize.small\n"
+    "                                font.weight: Font.Medium\n"
+    "                                color: option.selected ? Appearance.colors.colOnTertiary : Appearance.colors.colOnTertiaryContainer\n"
+    "                            }",
+)
+
+replace_exact(
+    "modules/ii/settings/DashboardWallpaperToolsCard.qml",
+    "                    Layout.fillWidth: true\n"
+    "                    Layout.preferredWidth: 1\n"
+    "                    implicitHeight: 40\n"
+    "                    buttonRadius: 20",
+    "                    Layout.fillWidth: true\n"
+    "                    Layout.preferredWidth: 1\n"
+    "                    implicitHeight: 40\n"
+    "                    horizontalPadding: 8\n"
+    "                    clip: true\n"
+    "                    buttonRadius: 20",
+)
+replace_exact(
+    "modules/ii/settings/DashboardWallpaperToolsCard.qml",
+    "                        StyledText {\n"
+    "                            text: tool.modelData.label\n"
+    "                            font.pixelSize: Appearance.font.pixelSize.small\n"
+    "                            font.weight: Font.Medium\n"
+    "                            color: tool.modelData.primary ? Appearance.colors.colOnPrimary : Appearance.colors.colOnPrimaryContainer\n"
+    "                        }",
+    "                        StyledText {\n"
+    "                            Layout.maximumWidth: Math.max(20, tool.width - 42)\n"
+    "                            elide: Text.ElideRight\n"
+    "                            text: tool.modelData.label\n"
+    "                            font.pixelSize: Appearance.font.pixelSize.small\n"
+    "                            font.weight: Font.Medium\n"
+    "                            color: tool.modelData.primary ? Appearance.colors.colOnPrimary : Appearance.colors.colOnPrimaryContainer\n"
+    "                        }",
+)
+
+replace_exact(
+    "modules/ii/settings/DashboardStyleCard.qml",
+    "            ColumnLayout {\n"
+    "                spacing: 0\n\n"
+    "                StyledText {\n"
+    '                    text: Translation.tr("Settings Panel")\n'
+    "                    font.pixelSize: Appearance.font.pixelSize.larger\n"
+    "                    font.weight: Font.DemiBold\n"
+    "                    color: Appearance.colors.colOnLayer1\n"
+    "                }\n"
+    "                StyledText {\n"
+    '                    text: Translation.tr("Choose how settings open")\n'
+    "                    font.pixelSize: Appearance.font.pixelSize.smaller\n"
+    "                    color: Appearance.colors.colSubtext\n"
+    "                }\n"
+    "            }",
+    "            ColumnLayout {\n"
+    "                Layout.fillWidth: true\n"
+    "                spacing: 0\n\n"
+    "                StyledText {\n"
+    "                    Layout.fillWidth: true\n"
+    "                    elide: Text.ElideRight\n"
+    '                    text: Translation.tr("Settings Panel")\n'
+    "                    font.pixelSize: Appearance.font.pixelSize.larger\n"
+    "                    font.weight: Font.DemiBold\n"
+    "                    color: Appearance.colors.colOnLayer1\n"
+    "                }\n"
+    "                StyledText {\n"
+    "                    Layout.fillWidth: true\n"
+    "                    elide: Text.ElideRight\n"
+    '                    text: Translation.tr("Choose how settings open")\n'
+    "                    font.pixelSize: Appearance.font.pixelSize.smaller\n"
+    "                    color: Appearance.colors.colSubtext\n"
+    "                }\n"
+    "            }",
+)
+replace_exact(
+    "modules/ii/settings/DashboardStyleCard.qml",
+    "                    Layout.fillWidth: true\n"
+    "                    Layout.fillHeight: true\n"
+    "                    Layout.preferredWidth: 1\n"
+    "                    buttonRadius: Appearance.rounding.large",
+    "                    Layout.fillWidth: true\n"
+    "                    Layout.fillHeight: true\n"
+    "                    Layout.preferredWidth: 1\n"
+    "                    horizontalPadding: 8\n"
+    "                    clip: true\n"
+    "                    buttonRadius: Appearance.rounding.large",
+)
+replace_exact(
+    "modules/ii/settings/DashboardStyleCard.qml",
+    "                        StyledText {\n"
+    "                            Layout.alignment: Qt.AlignHCenter\n"
+    "                            text: option.modelData.name\n"
+    "                            font.pixelSize: Appearance.font.pixelSize.larger\n"
+    "                            font.weight: Font.DemiBold\n"
+    "                            color: option.selected ? Appearance.colors.colOnPrimary : Appearance.colors.colOnSecondaryContainer\n"
+    "                        }",
+    "                        StyledText {\n"
+    "                            Layout.fillWidth: true\n"
+    "                            horizontalAlignment: Text.AlignHCenter\n"
+    "                            elide: Text.ElideRight\n"
+    "                            text: option.modelData.name\n"
+    "                            font.pixelSize: Appearance.font.pixelSize.larger\n"
+    "                            font.weight: Font.DemiBold\n"
+    "                            color: option.selected ? Appearance.colors.colOnPrimary : Appearance.colors.colOnSecondaryContainer\n"
+    "                        }",
+)
+
+replace_exact(
+    "modules/ii/settings/DashboardHomePage.qml",
+    "                            RippleButton {\n"
+    "                                Layout.fillWidth: true\n"
+    "                                implicitHeight: 38\n"
+    "                                buttonRadius: 19\n"
+    "                                colBackground: Appearance.colors.colTertiary\n"
+    "                                colBackgroundHover: Appearance.colors.colTertiary\n"
+    "                                colRipple: Qt.rgba(1, 1, 1, 0.3)\n"
+    "                                downAction: () => DotsUpdater.runSystemUpdate()\n"
+    "                                contentItem: RowLayout {\n"
+    "                                    spacing: 6\n"
+    "                                    Item { Layout.fillWidth: true }\n"
+    "                                    MaterialSymbol {\n"
+    '                                        text: "system_update_alt"\n'
+    "                                        iconSize: 18\n"
+    "                                        color: Appearance.colors.colOnTertiary\n"
+    "                                    }\n"
+    "                                    StyledText {\n"
+    '                                        text: Translation.tr("Update system")\n'
+    "                                        font.weight: Font.Medium\n"
+    "                                        color: Appearance.colors.colOnTertiary\n"
+    "                                    }\n"
+    "                                    Item { Layout.fillWidth: true }\n"
+    "                                }\n"
+    "                            }\n\n"
+    "                            RippleButton {\n"
+    "                                Layout.fillWidth: true\n"
+    "                                implicitHeight: 38\n"
+    "                                buttonRadius: 19\n"
+    "                                colBackground: Qt.rgba(1, 1, 1, 0.12)\n"
+    "                                colBackgroundHover: Qt.rgba(1, 1, 1, 0.22)\n"
+    "                                downAction: () => DotsUpdater.runUpdateDots()\n"
+    "                                contentItem: RowLayout {\n"
+    "                                    spacing: 6\n"
+    "                                    Item { Layout.fillWidth: true }\n"
+    "                                    MaterialSymbol {\n"
+    '                                        text: "deployed_code_update"\n'
+    "                                        iconSize: 18\n"
+    "                                        color: Appearance.colors.colOnTertiaryContainer\n"
+    "                                    }\n"
+    "                                    StyledText {\n"
+    '                                        text: Translation.tr("Update Dots")\n'
+    "                                        font.weight: Font.Medium\n"
+    "                                        color: Appearance.colors.colOnTertiaryContainer\n"
+    "                                    }\n"
+    "                                    Item { Layout.fillWidth: true }\n"
+    "                                }\n"
+    "                            }",
+    "                            RippleButton {\n"
+    "                                id: sysUpdBtn\n"
+    "                                Layout.fillWidth: true\n"
+    "                                Layout.preferredWidth: 1\n"
+    "                                implicitHeight: 38\n"
+    "                                horizontalPadding: 8\n"
+    "                                clip: true\n"
+    "                                buttonRadius: 19\n"
+    "                                colBackground: Appearance.colors.colTertiary\n"
+    "                                colBackgroundHover: Appearance.colors.colTertiary\n"
+    "                                colRipple: Qt.rgba(1, 1, 1, 0.3)\n"
+    "                                downAction: () => DotsUpdater.runSystemUpdate()\n"
+    "                                contentItem: RowLayout {\n"
+    "                                    spacing: 6\n"
+    "                                    Item { Layout.fillWidth: true }\n"
+    "                                    MaterialSymbol {\n"
+    '                                        text: "system_update_alt"\n'
+    "                                        iconSize: 18\n"
+    "                                        color: Appearance.colors.colOnTertiary\n"
+    "                                    }\n"
+    "                                    StyledText {\n"
+    "                                        Layout.maximumWidth: Math.max(20, sysUpdBtn.width - 42)\n"
+    "                                        elide: Text.ElideRight\n"
+    '                                        text: Translation.tr("Update system")\n'
+    "                                        font.weight: Font.Medium\n"
+    "                                        color: Appearance.colors.colOnTertiary\n"
+    "                                    }\n"
+    "                                    Item { Layout.fillWidth: true }\n"
+    "                                }\n"
+    "                            }\n\n"
+    "                            RippleButton {\n"
+    "                                id: dotsUpdBtn\n"
+    "                                Layout.fillWidth: true\n"
+    "                                Layout.preferredWidth: 1\n"
+    "                                implicitHeight: 38\n"
+    "                                horizontalPadding: 8\n"
+    "                                clip: true\n"
+    "                                buttonRadius: 19\n"
+    "                                colBackground: Qt.rgba(1, 1, 1, 0.12)\n"
+    "                                colBackgroundHover: Qt.rgba(1, 1, 1, 0.22)\n"
+    "                                downAction: () => DotsUpdater.runUpdateDots()\n"
+    "                                contentItem: RowLayout {\n"
+    "                                    spacing: 6\n"
+    "                                    Item { Layout.fillWidth: true }\n"
+    "                                    MaterialSymbol {\n"
+    '                                        text: "deployed_code_update"\n'
+    "                                        iconSize: 18\n"
+    "                                        color: Appearance.colors.colOnTertiaryContainer\n"
+    "                                    }\n"
+    "                                    StyledText {\n"
+    "                                        Layout.maximumWidth: Math.max(20, dotsUpdBtn.width - 42)\n"
+    "                                        elide: Text.ElideRight\n"
+    '                                        text: Translation.tr("Update Dots")\n'
+    "                                        font.weight: Font.Medium\n"
+    "                                        color: Appearance.colors.colOnTertiaryContainer\n"
+    "                                    }\n"
+    "                                    Item { Layout.fillWidth: true }\n"
+    "                                }\n"
+    "                            }",
+)
+
+replace_exact(
+    "modules/ii/settings/DashboardMediaPage.qml",
+    "                        font.pixelSize: 34",
+    "                        font.pixelSize: Math.max(20, Math.min(34, Math.round(root.width * 0.032)))",
+)
+replace_exact(
+    "modules/ii/settings/DashboardMediaPage.qml",
+    "                    RowLayout {\n"
+    "                        Layout.fillWidth: true\n"
+    "                        spacing: 14",
+    "                    RowLayout {\n"
+    "                        Layout.fillWidth: true\n"
+    "                        spacing: root.width < 820 ? 6 : 14",
 )
 PY
   '';
