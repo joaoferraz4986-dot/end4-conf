@@ -64,6 +64,9 @@ CURATED_BLAPPLES=(
 TMPDIR_ROOT="$(mktemp -d)"
 trap 'rm -rf "$TMPDIR_ROOT"' EXIT
 
+SEEN_FILE="$TMPDIR_ROOT/seen_names.txt"
+: > "$SEEN_FILE"
+
 fetch_and_install_from_repo() {
   local repo="$1"
   local branch="$2"
@@ -77,11 +80,20 @@ fetch_and_install_from_repo() {
     -H "User-Agent: end4-conf-installer" \
     "https://api.github.com/repos/$repo/git/trees/$branch?recursive=1" \
     -o "$tree_json"; then
-    echo "[WARN] Failed to fetch tree from $repo" >&2
-    return 0
+    echo "[WARN] Failed to fetch tree from $repo via curl" >&2
+    if command -v gh >/dev/null 2>&1; then
+      echo "[INFO] Retrying $repo via gh api..."
+      if ! gh api "repos/$repo/git/trees/$branch?recursive=1" > "$tree_json"; then
+        echo "[WARN] Failed to fetch tree from $repo" >&2
+        return 0
+      fi
+    else
+      return 0
+    fi
   fi
 
-  python3 - "$repo" "$branch" "$tree_json" "$TMPDIR_ROOT" "$LOCAL_PRESETS_DIR" "$PRESET_INSTALL_PY" "$MODE" "$FORCE" "${wanted[@]}" <<'PY'
+  python3 - "$repo" "$branch" "$tree_json" "$TMPDIR_ROOT" "$LOCAL_PRESETS_DIR" "$PRESET_INSTALL_PY" "$MODE" "$FORCE" "$SEEN_FILE" "${wanted[@]}" <<'PY'
+import concurrent.futures
 import json
 import re
 import subprocess
@@ -90,18 +102,27 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-repo, branch, tree_path, tmp_root, local_dir, install_py, mode, force_s = sys.argv[1:9]
+repo, branch, tree_path, tmp_root, local_dir, install_py, mode, force_s, seen_path = sys.argv[1:10]
 force = force_s == "1"
-wanted = set(sys.argv[9:])
+wanted = set(sys.argv[10:])
+
+MEDIA_RE = re.compile(r"\.(png|jpe?g|webp|mp4|webm|mkv)$", re.IGNORECASE)
 
 data = json.loads(Path(tree_path).read_text(encoding="utf-8"))
 tree = data.get("tree", [])
 
+repo_files_by_basename: dict[str, str] = {}
 groups: dict[str, dict] = {}
 for entry in tree:
     if entry.get("type") != "blob":
         continue
     path = entry.get("path", "")
+    filename = path.rsplit("/", 1)[-1]
+    if MEDIA_RE.search(filename):
+        # Prefer shallower paths (e.g. repo root) when resolving fallback assets.
+        prev = repo_files_by_basename.get(filename)
+        if prev is None or path.count("/") < prev.count("/"):
+            repo_files_by_basename[filename] = path
     if not path.startswith("presets/"):
         continue
     parts = path.split("/")
@@ -109,7 +130,6 @@ for entry in tree:
         continue
     folder = parts[1]
     rel = "/".join(parts[2:])
-    filename = parts[-1]
     g = groups.setdefault(folder, {"json": None, "files": []})
     if rel.lower() == "meta.json" or filename.lower() == "preview.png":
         continue
@@ -127,9 +147,27 @@ def download(url: str, dest: Path) -> bool:
         with urllib.request.urlopen(req, timeout=30) as resp:
             dest.write_bytes(resp.read())
         return True
-    except Exception as exc:
-        print(f"  [WARN] failed {url}: {exc}", file=sys.stderr)
+    except Exception:
         return False
+
+def collect_media_basenames(node, out: set[str], trail: list[str]) -> None:
+    if isinstance(node, dict):
+        for k, v in node.items():
+            collect_media_basenames(v, out, trail + [k])
+    elif isinstance(node, list):
+        for v in node:
+            collect_media_basenames(v, out, trail)
+    elif isinstance(node, str):
+        if trail and trail[-1] == "tree" and "collage" in trail:
+            try:
+                inner = json.loads(node)
+                collect_media_basenames(inner, out, trail)
+                return
+            except ValueError:
+                return
+        base = node.removeprefix("file://").rsplit("/", 1)[-1]
+        if base and MEDIA_RE.search(base):
+            out.add(base)
 
 def rewrite_paths(node, asset_dir: Path, downloaded: set[str], trail: list[str]):
     if isinstance(node, dict):
@@ -150,47 +188,113 @@ def rewrite_paths(node, asset_dir: Path, downloaded: set[str], trail: list[str])
         return node
     return node
 
+def collage_has_existing_image(tree_str: str) -> bool:
+    if not tree_str:
+        return False
+    try:
+        root_node = json.loads(tree_str)
+    except ValueError:
+        return False
+
+    def walk_tree(n) -> bool:
+        if isinstance(n, dict):
+            img = n.get("img")
+            if isinstance(img, str) and img:
+                p = Path(img.removeprefix("file://"))
+                if p.is_file() and p.stat().st_size > 0:
+                    return True
+            for v in n.values():
+                if walk_tree(v):
+                    return True
+        elif isinstance(n, list):
+            for v in n:
+                if walk_tree(v):
+                    return True
+        return False
+
+    return walk_tree(root_node)
+
+def has_real_background(preset: dict) -> bool:
+    bg = preset.get("background") or {}
+    wp = bg.get("wallpaperPath") or ""
+    if isinstance(wp, str) and wp:
+        p = Path(wp.removeprefix("file://"))
+        if p.is_file() and p.stat().st_size > 0:
+            return True
+    collage = bg.get("collage") or {}
+    if collage.get("enable") is True and collage_has_existing_image(collage.get("tree") or ""):
+        return True
+    return False
+
+def raw_url_for(repo_path: str) -> str:
+    encoded = "/".join(urllib.parse.quote(seg) for seg in repo_path.split("/"))
+    return f"https://raw.githubusercontent.com/{repo}/{branch}/{encoded}"
+
+seen_file = Path(seen_path)
+seen_names = set(seen_file.read_text(encoding="utf-8").splitlines()) if seen_file.exists() else set()
+
+installed = 0
+skipped_no_bg = 0
+failed = 0
+
 for folder in sorted(groups):
     if mode != "all" and folder not in wanted:
         continue
     g = groups[folder]
     if not g["json"]:
         continue
-    out_file = Path(local_dir) / f"{safe_name(folder)}.json"
+
+    safe = safe_name(folder)
+    out_file = Path(local_dir) / f"{safe}.json"
     if out_file.exists():
-        if force:
+        if force and safe not in seen_names:
             out_file.unlink()
-        else:
+        elif not force:
             print(f"[KEEP] {repo}/{folder} -> {out_file.name}")
+            seen_names.add(safe)
             continue
 
-    asset_dir = Path(tmp_root) / "assets" / safe_name(repo) / safe_name(folder)
+    asset_dir = Path(tmp_root) / "assets" / safe_name(repo) / safe
     asset_dir.mkdir(parents=True, exist_ok=True)
     json_repo_path, json_filename = g["json"]
+    json_path = asset_dir / json_filename
 
-    downloaded_assets: set[str] = set()
-    ok_json = False
-    for file_path, file_name in g["files"]:
-        encoded = "/".join(urllib.parse.quote(seg) for seg in file_path.split("/"))
-        raw_url = f"https://raw.githubusercontent.com/{repo}/{branch}/{encoded}"
-        dest = asset_dir / file_name
-        if download(raw_url, dest):
-            if file_path == json_repo_path:
-                ok_json = True
-            else:
-                downloaded_assets.add(file_name)
-        elif file_path == json_repo_path:
-            ok_json = False
-            break
-
-    if not ok_json:
+    if not download(raw_url_for(json_repo_path), json_path):
         print(f"[SKIP] {repo}/{folder} (json download failed)", file=sys.stderr)
+        failed += 1
         continue
 
-    # Rewrite asset filenames/foreign paths to point to asset_dir (matches PresetsOnline.qml)
-    # so preset_install.py copies wallpapers/avatars/assets into ~/Pictures/.
-    json_path = asset_dir / json_filename
-    preset_data = json.loads(json_path.read_text(encoding="utf-8"))
+    try:
+        preset_data = json.loads(json_path.read_text(encoding="utf-8"))
+    except ValueError:
+        print(f"[SKIP] {repo}/{folder} (invalid json)", file=sys.stderr)
+        failed += 1
+        continue
+
+    # Queue all assets inside presets/<folder>/ plus any referenced media found elsewhere in repo.
+    download_map: dict[str, str] = {}
+    for file_path, file_name in g["files"]:
+        if file_path != json_repo_path:
+            download_map[file_name] = file_path
+
+    referenced: set[str] = set()
+    collect_media_basenames(preset_data, referenced, [])
+    for base in referenced:
+        if base not in download_map and base in repo_files_by_basename:
+            download_map[base] = repo_files_by_basename[base]
+
+    downloaded_assets: set[str] = set()
+    if download_map:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+            futs = {
+                pool.submit(download, raw_url_for(rp), asset_dir / fn): fn
+                for fn, rp in download_map.items()
+            }
+            for fut in concurrent.futures.as_completed(futs):
+                fn = futs[fut]
+                if fut.result():
+                    downloaded_assets.add(fn)
+
     preset_data = rewrite_paths(preset_data, asset_dir, downloaded_assets, [])
     if isinstance(preset_data.get("profile"), dict) and downloaded_assets:
         preset_data["profile"]["avatarPath"] = str(asset_dir)
@@ -209,13 +313,28 @@ for folder in sorted(groups):
         capture_output=True,
         text=True,
     )
-    if res.returncode == 0:
-        lines = res.stdout.strip().splitlines()
-        first_line = lines[0] if lines else ""
-        extra = f" ({lines[1]})" if len(lines) > 1 else ""
-        print(f"[INSTALLED] {repo}/{folder} -> {first_line}{extra}")
-    else:
+    if res.returncode != 0:
         print(f"[FAIL] {repo}/{folder}: {res.stderr.strip()}", file=sys.stderr)
+        failed += 1
+        continue
+
+    lines = res.stdout.strip().splitlines()
+    out_path = Path(lines[0]) if lines else out_file
+    if out_path.is_file():
+        final_data = json.loads(out_path.read_text(encoding="utf-8"))
+        if not has_real_background(final_data):
+            out_path.unlink()
+            print(f"[SKIP-NO-BG] {repo}/{folder}")
+            skipped_no_bg += 1
+            continue
+        seen_names.add(out_path.stem)
+        installed += 1
+        print(f"[INSTALLED] {repo}/{folder} -> {out_path.name}")
+    else:
+        failed += 1
+
+seen_file.write_text("\n".join(sorted(seen_names)) + ("\n" if seen_names else ""), encoding="utf-8")
+print(f"[SUMMARY] {repo}: installed={installed} skipped_no_bg={skipped_no_bg} failed={failed}")
 PY
 }
 
