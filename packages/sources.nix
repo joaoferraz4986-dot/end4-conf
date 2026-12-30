@@ -1673,6 +1673,64 @@ replace_exact(
     '                        nextPainted: index < root.effectiveMiddleLayout.length - 1 && root.effectiveMiddleLayout[index + 1] !== "dynamicIsland"\n'
     "                        totalCount: root.effectiveMiddleLayout.length",
 )
+
+# Tighten Dynamic Island idle width and balance avatar/clock spacing.
+replace_exact(
+    "modules/ii/bar/DynamicIsland.qml",
+    "    readonly property real idleCollapsedWidth: 144",
+    "    readonly property real idleCollapsedWidth: 88",
+)
+replace_exact(
+    "modules/ii/bar/DiIdle.qml",
+    "    readonly property bool systemIconsElsewhere:\n"
+    '        Config.options.bar.layouts.leftLayout.includes("systemIcons")\n'
+    '        || Config.options.bar.layouts.rightLayout.includes("systemIcons")',
+    "    readonly property bool systemIconsElsewhere:\n"
+    '        Config.options.bar.layouts.leftLayout.includes("systemIcons")\n'
+    '        || Config.options.bar.layouts.middleLayout.includes("systemIcons")\n'
+    '        || Config.options.bar.layouts.rightLayout.includes("systemIcons")',
+)
+replace_exact(
+    "modules/ii/bar/DiIdle.qml",
+    "    RowLayout {\n"
+    "        id: rightSideRow\n"
+    "        anchors {\n"
+    "            right: parent.right\n"
+    "            rightMargin: 10\n"
+    "            verticalCenter: parent.verticalCenter\n"
+    "        }\n"
+    "        spacing: 8\n\n"
+    "        RowLayout {\n"
+    "            id: idleIconsRow\n"
+    "            Layout.alignment: Qt.AlignVCenter\n"
+    "            spacing: 4",
+    "    RowLayout {\n"
+    "        id: rightSideRow\n"
+    "        anchors {\n"
+    "            right: parent.right\n"
+    "            rightMargin: 12\n"
+    "            verticalCenter: parent.verticalCenter\n"
+    "        }\n"
+    "        spacing: 8\n\n"
+    "        RowLayout {\n"
+    "            id: idleIconsRow\n"
+    "            visible: implicitWidth > 0\n"
+    "            Layout.alignment: Qt.AlignVCenter\n"
+    "            spacing: 4",
+)
+replace_exact(
+    "modules/ii/bar/DiIdle.qml",
+    "        readonly property real computedIdleWidth: avatarRect.width\n"
+    "            + (di.isMaterial ? 0 : 4)\n"
+    "            + 10\n"
+    "            + rightSideRow.implicitWidth\n"
+    "            + 10",
+    "        readonly property real computedIdleWidth: avatarRect.width\n"
+    "            + (di.isMaterial ? 0 : 4)\n"
+    "            + 10\n"
+    "            + rightSideRow.implicitWidth\n"
+    "            + 12",
+)
 PY
   '';
 }
