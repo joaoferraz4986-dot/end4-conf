@@ -77,6 +77,11 @@ in
       inherit pkgs quickshell;
     })
 
+    (import ./livara-support.nix {
+      inherit config lib pkgs;
+      shellName = "end4-pC";
+    })
+
     {
       home.packages = [
         updater

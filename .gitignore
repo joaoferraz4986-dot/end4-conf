@@ -11,5 +11,6 @@ sources/
 config/
 data/
 assets/
+!livara/assets/
 backups/
 hardware-configuration.nix

@@ -85,11 +85,14 @@
       test -f "${sources.end4-pc}/services/NiriBackend.qml"
       test -f "${./matugen/config.toml}"
       test -f "${./matugen/templates/colors.json}"
-      test -f "${./matugen/templates/wezterm.toml}"
-      test -f "${./matugen/templates/neovim.lua}"
-      test -f "${./matugen/templates/btop.theme}"
-      test -f "${./matugen/templates/vesktop.css}"
       test -f "${./matugen/templates/kde/kde-material-you-colors-wrapper.sh}"
+      test -f "${./livara/scripts/sync-end4-palette.sh}"
+      test -f "${./livara/scripts/sync-livara-themes.sh}"
+      test -f "${./livara/assets/fastfetch-cat.png}"
+      ${pkgs.bash}/bin/bash -n ${./livara/scripts/sync-end4-palette.sh}
+      ${pkgs.bash}/bin/bash -n ${./livara/scripts/sync-livara-themes.sh}
+      ${pkgs.bash}/bin/bash -n ${./livara/scripts/open-zen.sh}
+      ${pkgs.bash}/bin/bash -n ${./livara/scripts/open-nixos-nvim.sh}
       grep -Fq 'QUICKSHELL_CONFIG_NAME="end4-pC"' "${sources.end4-pc}/scripts/colors/switchwall.sh"
       grep -Fq 'QUICKSHELL_CONFIG_NAME="end4-pC"' "${sources.end4-pc}/scripts/colors/applycolor.sh"
       grep -Fq 'onlinePresets: true' "${sources.end4-pc}/modules/common/Config.qml"
