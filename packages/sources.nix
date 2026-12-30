@@ -418,7 +418,7 @@ replace_exact(
     "          | ($b3 * $preset | del(._presetMeta)) as $merged\n"
     "          | ($merged.background.widgets // {}) as $mw\n"
     "          | ([ $mw | to_entries[] | select((.value | type) == \"object\" and (.value.enable // false) == true) | .value ]\n"
-    "             | any(((.x // 0) | type == \"number\" and . > ($sw - 140)) or ((.y // 0) | type == \"number\" and . > ($sh - 120)))) as $needs_scale\n"
+    "             | any(((.x // 0) | type == \"number\" and . > ($sw - 80)) or ((.y // 0) | type == \"number\" and . > ($sh - 80)))) as $needs_scale\n"
     "          | if ($sw < 1920 or $sh < 1080) and $needs_scale then\n"
     "              $merged | .background.widgets |= with_entries(\n"
     "                if (.value | type) == \"object\" then\n"
@@ -629,6 +629,128 @@ replace_exact(
     "        layer.enabled: true\n"
     "        layer.smooth: true\n"
     "        layer.textureSize: Qt.size(Math.max(1, Math.ceil(width * 2)), Math.max(1, Math.ceil(height * 2)))",
+)
+
+# Restore reactive sizeMode/widgetSize bindings after manual widget resize so preset switches update them cleanly.
+replace_exact(
+    "modules/ii/background/widgets/calendar/CalendarWidget.qml",
+    "            onResizeFinished: {\n"
+    "                root.configEntry.sizeMode = root.sizeMode\n"
+    "            }",
+    "            onResizeFinished: {\n"
+    "                root.configEntry.sizeMode = root.sizeMode\n"
+    '                root.sizeMode = Qt.binding(() => root.configEntry.sizeMode ?? "2x2")\n'
+    "            }",
+)
+replace_exact(
+    "modules/ii/background/widgets/media/MediaWidget.qml",
+    "            onResizeFinished: { root.configEntry.sizeMode = root.sizeMode }",
+    '            onResizeFinished: { root.configEntry.sizeMode = root.sizeMode; root.sizeMode = Qt.binding(() => root.configEntry.sizeMode ?? "2x3") }',
+)
+replace_exact(
+    "modules/ii/background/widgets/worldclock/WorldClockWidget.qml",
+    "                onResizeFinished: { root.configEntry.sizeMode = root.sizeMode }",
+    '                onResizeFinished: { root.configEntry.sizeMode = root.sizeMode; root.sizeMode = Qt.binding(() => root.configEntry.sizeMode ?? "2x2") }',
+)
+replace_exact(
+    "modules/ii/background/widgets/usercard/UserCardWidget.qml",
+    "            onResizeFinished: {\n"
+    "                root.configEntry.sizeMode = root.sizeMode\n"
+    "            }",
+    "            onResizeFinished: {\n"
+    "                root.configEntry.sizeMode = root.sizeMode\n"
+    '                root.sizeMode = Qt.binding(() => root.configEntry.sizeMode ?? "2x2")\n'
+    "            }",
+)
+replace_exact(
+    "modules/ii/background/widgets/weather/WeatherWidget.qml",
+    "            onResizeFinished: { root.configEntry.sizeMode = root.sizeMode }",
+    '            onResizeFinished: { root.configEntry.sizeMode = root.sizeMode; root.sizeMode = Qt.binding(() => root.configEntry.sizeMode ?? "1x3") }',
+)
+replace_exact(
+    "modules/ii/background/widgets/images/CustomImage.qml",
+    "            onResizeFinished: {\n"
+    "                Config.options.background.widgets.customImage.size = root.widgetSize\n"
+    "            }",
+    "            onResizeFinished: {\n"
+    "                Config.options.background.widgets.customImage.size = root.widgetSize\n"
+    "                root.widgetSize = Qt.binding(() => Config.options.background.widgets.customImage.size)\n"
+    "            }",
+)
+replace_exact(
+    "modules/ii/background/widgets/images/StickerWidget.qml",
+    "            onResizeFinished: {\n"
+    "                Config.options.background.widgets.sticker.size = root.widgetSize\n"
+    "            }",
+    "            onResizeFinished: {\n"
+    "                Config.options.background.widgets.sticker.size = root.widgetSize\n"
+    "                root.widgetSize = Qt.binding(() => Config.options.background.widgets.sticker.size)\n"
+    "            }",
+)
+
+# Block stale Config writes during preset apply and signal WidgetsLoader to remount delegates cleanly.
+replace_exact(
+    "services/Presets.qml",
+    "    signal renamed(string oldName, string newName)",
+    "    signal renamed(string oldName, string newName)\n"
+    "    signal presetApplied()\n\n"
+    "    Timer {\n"
+    "        id: presetApplyFinishTimer\n"
+    "        interval: 250\n"
+    "        repeat: false\n"
+    "        onTriggered: {\n"
+    "            Config.blockWrites = false\n"
+    "            root.presetApplied()\n"
+    "        }\n"
+    "    }",
+)
+for apply_cmd in (
+    '        Quickshell.execDetached(["bash", Directories.presetsScriptPath, "--apply", name])',
+    '        Quickshell.execDetached(["bash", Directories.presetsScriptPath, "--apply", name, "--online"])',
+    '        Quickshell.execDetached(["bash", Directories.presetsScriptPath, "--apply", name, "--imported"])',
+):
+    replace_exact(
+        "services/Presets.qml",
+        apply_cmd,
+        "        Config.blockWrites = true\n"
+        + apply_cmd
+        + "\n        presetApplyFinishTimer.restart()",
+    )
+
+replace_exact(
+    "modules/ii/background/WidgetsLoader.qml",
+    "import qs\n"
+    "import qs.modules.common",
+    "import qs\n"
+    "import qs.services\n"
+    "import qs.modules.common",
+)
+replace_exact(
+    "modules/ii/background/WidgetsLoader.qml",
+    "    readonly property bool onThisScreen: Config.options.background.screenList.length === 0",
+    "    property bool presetRemounting: false\n\n"
+    "    Timer {\n"
+    "        id: presetRemountTimer\n"
+    "        interval: 60\n"
+    "        repeat: false\n"
+    "        onTriggered: root.presetRemounting = false\n"
+    "    }\n\n"
+    "    Connections {\n"
+    "        target: Presets\n"
+    "        function onPresetApplied() {\n"
+    "            root.presetRemounting = true\n"
+    "            presetRemountTimer.restart()\n"
+    "        }\n"
+    "    }\n\n"
+    "    readonly property bool onThisScreen: Config.options.background.screenList.length === 0",
+)
+replace_exact(
+    "modules/ii/background/WidgetsLoader.qml",
+    "            shown: Config.options.background.widgets[loaderDelegate.modelData.key].enable\n"
+    "                && loaderDelegate.enableLoading",
+    "            shown: Config.options.background.widgets[loaderDelegate.modelData.key].enable\n"
+    "                && loaderDelegate.enableLoading\n"
+    "                && !root.presetRemounting",
 )
 PY
   '';
