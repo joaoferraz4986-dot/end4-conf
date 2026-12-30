@@ -1617,6 +1617,62 @@ replace_exact(
     "                        : 0)\n"
     "            }",
 )
+
+# Show auto-hide bar automatically when no window is active on the current workspace.
+replace_exact(
+    "modules/ii/bar/Bar.qml",
+    "                property bool mustShow: hoverRegion.containsMouse || superShow\n"
+    '                    || (Config.options.bar.autoHide.enable && GlobalStates.isFrameHovered(barRoot.screen?.name, Config.options.bar.bottom ? "bottom" : "top"))',
+    "                property bool mustShow: hoverRegion.containsMouse || superShow\n"
+    "                    || (!monitorHasFullscreen && !ToplevelManager.activeToplevel?.activated)\n"
+    '                    || (Config.options.bar.autoHide.enable && GlobalStates.isFrameHovered(barRoot.screen?.name, Config.options.bar.bottom ? "bottom" : "top"))',
+)
+
+# Round outer corners of painted BarGroup segments adjacent to unpainted dynamicIsland.
+replace_exact(
+    "modules/ii/bar/BarGroup.qml",
+    "    property real startRadius: {\n"
+    "        if (totalCount <= 1) return fullRadius;\n"
+    "        if (currentIndex === 0) return fullRadius;\n"
+    "        return midRadius;\n"
+    "    }\n"
+    "    property real endRadius: {\n"
+    "        if (totalCount <= 1) return fullRadius;\n"
+    "        if (currentIndex === totalCount - 1) return fullRadius;\n"
+    "        return midRadius;\n"
+    "    }",
+    "    property bool prevPainted: currentIndex > 0\n"
+    "    property bool nextPainted: currentIndex < totalCount - 1\n"
+    "    property real startRadius: {\n"
+    "        if (totalCount <= 1 || !prevPainted) return fullRadius;\n"
+    "        return midRadius;\n"
+    "    }\n"
+    "    property real endRadius: {\n"
+    "        if (totalCount <= 1 || !nextPainted) return fullRadius;\n"
+    "        return midRadius;\n"
+    "    }",
+)
+replace_exact(
+    "modules/ii/bar/BarContent.qml",
+    "                Component {\n"
+    "                    id: middleBarGroupDelegate\n"
+    "                    BarGroup {\n"
+    "                        Layout.fillHeight: true\n"
+    "                        currentIndex: index\n"
+    "                        widgetName: modelData\n"
+    '                        paintBackground: modelData !== "dynamicIsland"\n'
+    "                        totalCount: root.effectiveMiddleLayout.length",
+    "                Component {\n"
+    "                    id: middleBarGroupDelegate\n"
+    "                    BarGroup {\n"
+    "                        Layout.fillHeight: true\n"
+    "                        currentIndex: index\n"
+    "                        widgetName: modelData\n"
+    '                        paintBackground: modelData !== "dynamicIsland"\n'
+    '                        prevPainted: index > 0 && root.effectiveMiddleLayout[index - 1] !== "dynamicIsland"\n'
+    '                        nextPainted: index < root.effectiveMiddleLayout.length - 1 && root.effectiveMiddleLayout[index + 1] !== "dynamicIsland"\n'
+    "                        totalCount: root.effectiveMiddleLayout.length",
+)
 PY
   '';
 }
