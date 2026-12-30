@@ -1391,6 +1391,196 @@ replace_exact(
     "                        Layout.fillWidth: true\n"
     "                        spacing: root.width < 820 ? 6 : 14",
 )
+
+# Respect float bar top/bottom gap even when Dynamic Island is enabled in center-only mode.
+replace_exact(
+    "modules/ii/bar/BarContent.qml",
+    "        height: GlobalStates.dynamicIslandEnabled ? parent.height : parent.height - (Config.options.bar.cornerStyle === 1 ? Appearance.sizes.hyprlandGapsOut * 2 : 0)",
+    "        height: parent.height - (Config.options.bar.cornerStyle === 1 ? Appearance.sizes.hyprlandGapsOut * 2 : 0)",
+)
+
+# Hide notification bell icon in bar when showUnreadCount is disabled.
+replace_exact(
+    "modules/ii/bar/SystemIcons.qml",
+    "            active: Notifications.silent || Notifications.unread > 0",
+    "            active: Config.options.bar.indicators.notifications.showUnreadCount && (Notifications.silent || Notifications.unread > 0)",
+)
+replace_exact(
+    "modules/ii/bar/DiIdle.qml",
+    "                reveal: (Notifications.unread ?? 0) > 0",
+    "                reveal: Config.options.bar.indicators.notifications.showUnreadCount && (Notifications.unread ?? 0) > 0",
+)
+
+# Native "top" position support for Dock.
+replace_exact(
+    "modules/common/DockStyle.qml",
+    '    readonly property bool vertical: position !== "bottom"\n\n'
+    "    function mTop(inner, outer, alongStart) {\n"
+    "        return vertical ? (alongStart ?? 0) : inner;\n"
+    "    }\n\n"
+    "    function mBottom(inner, outer, alongEnd) {\n"
+    "        return vertical ? (alongEnd ?? 0) : outer;\n"
+    "    }",
+    '    readonly property bool vertical: position === "left" || position === "right"\n\n'
+    "    function mTop(inner, outer, alongStart) {\n"
+    '        return vertical ? (alongStart ?? 0) : (position === "top" ? outer : inner);\n'
+    "    }\n\n"
+    "    function mBottom(inner, outer, alongEnd) {\n"
+    '        return vertical ? (alongEnd ?? 0) : (position === "top" ? inner : outer);\n'
+    "    }",
+)
+replace_exact(
+    "modules/common/DockStyle.qml",
+    '    readonly property int popupAwayEdge: position === "left" ? Edges.Right\n'
+    '        : position === "right" ? Edges.Left\n'
+    "        : Edges.Top",
+    '    readonly property int popupAwayEdge: position === "left" ? Edges.Right\n'
+    '        : position === "right" ? Edges.Left\n'
+    '        : position === "top" ? Edges.Bottom\n'
+    "        : Edges.Top",
+)
+replace_exact(
+    "modules/ii/dock/Dock.qml",
+    '            readonly property bool vertical: position !== "bottom"',
+    '            readonly property bool vertical: position === "left" || position === "right"',
+)
+replace_exact(
+    "modules/ii/dock/Dock.qml",
+    "            anchors {\n"
+    "                top: dockRoot.vertical\n"
+    "                bottom: true\n"
+    '                left: dockRoot.position !== "right"\n'
+    '                right: dockRoot.position !== "left"\n'
+    "            }\n"
+    "            margins {\n"
+    '                bottom: dockRoot.hug && dockRoot.position === "bottom" ? -dockRoot.gap : 0\n'
+    '                left: dockRoot.hug && dockRoot.position === "left" ? -dockRoot.gap : 0\n'
+    '                right: dockRoot.hug && dockRoot.position === "right" ? -dockRoot.gap : 0\n'
+    "            }",
+    "            anchors {\n"
+    '                top: dockRoot.vertical || dockRoot.position === "top"\n'
+    '                bottom: dockRoot.vertical || dockRoot.position === "bottom"\n'
+    '                left: dockRoot.position !== "right"\n'
+    '                right: dockRoot.position !== "left"\n'
+    "            }\n"
+    "            margins {\n"
+    '                top: dockRoot.hug && dockRoot.position === "top" ? -dockRoot.gap : 0\n'
+    '                bottom: dockRoot.hug && dockRoot.position === "bottom" ? -dockRoot.gap : 0\n'
+    '                left: dockRoot.hug && dockRoot.position === "left" ? -dockRoot.gap : 0\n'
+    '                right: dockRoot.hug && dockRoot.position === "right" ? -dockRoot.gap : 0\n'
+    "            }",
+)
+replace_exact(
+    "modules/ii/dock/Dock.qml",
+    "                anchors {\n"
+    "                    top: dockRoot.vertical || dockRoot.macos ? undefined : parent.top\n"
+    "                    topMargin: dockMouseArea.offset\n"
+    "                    bottom: dockRoot.macos ? parent.bottom : undefined",
+    "                anchors {\n"
+    '                    top: (dockRoot.position === "bottom" && !dockRoot.macos) || dockRoot.position === "top" ? parent.top : undefined\n'
+    '                    topMargin: dockRoot.position === "top" ? -dockMouseArea.offset : dockMouseArea.offset\n'
+    "                    bottom: dockRoot.macos ? parent.bottom : undefined",
+)
+replace_exact(
+    "modules/ii/dock/Dock.qml",
+    '                                edge: dockRoot.position === "left" ? 2 : dockRoot.position === "right" ? 3 : 1',
+    '                                edge: dockRoot.position === "left" ? 2 : dockRoot.position === "right" ? 3 : dockRoot.position === "top" ? 0 : 1',
+)
+replace_exact(
+    "modules/ii/dock/Dock.qml",
+    '                            anchors.topMargin: dockRoot.position === "bottom" ? dockRoot.shadowMargin : 0\n'
+    '                            anchors.bottomMargin: dockRoot.position === "bottom" ? dockRoot.gap : 0\n'
+    "                            anchors.leftMargin: dockRoot.macos ? -DockMagnify.totalExtra / 2 : (dockRoot.position === \"left\" ? dockRoot.gap : dockRoot.position === \"right\" ? dockRoot.shadowMargin : 0)\n"
+    "                            anchors.rightMargin: dockRoot.macos ? -DockMagnify.totalExtra / 2 : (dockRoot.position === \"right\" ? dockRoot.gap : dockRoot.position === \"left\" ? dockRoot.shadowMargin : 0)\n"
+    "                            color: Config.options.dock.showBackground ? dockRoot.backgroundColor : \"transparent\"\n"
+    "                            border.width: dockRoot.borderWidth\n"
+    "                            border.color: Appearance.getColorFromName(Config.options.dock.borderColor)\n"
+    "                            radius: Config.options.dock.radius\n"
+    '                            topLeftRadius: dockRoot.hug && dockRoot.position === "left" ? 0 : radius\n'
+    '                            bottomLeftRadius: dockRoot.hug && (dockRoot.position === "left" || dockRoot.position === "bottom") ? 0 : radius\n'
+    '                            topRightRadius: dockRoot.hug && dockRoot.position === "right" ? 0 : radius\n'
+    '                            bottomRightRadius: dockRoot.hug && (dockRoot.position === "right" || dockRoot.position === "bottom") ? 0 : radius',
+    '                            anchors.topMargin: dockRoot.position === "bottom" ? dockRoot.shadowMargin : (dockRoot.position === "top" ? dockRoot.gap : 0)\n'
+    '                            anchors.bottomMargin: dockRoot.position === "bottom" ? dockRoot.gap : (dockRoot.position === "top" ? dockRoot.shadowMargin : 0)\n'
+    "                            anchors.leftMargin: dockRoot.macos ? -DockMagnify.totalExtra / 2 : (dockRoot.position === \"left\" ? dockRoot.gap : dockRoot.position === \"right\" ? dockRoot.shadowMargin : 0)\n"
+    "                            anchors.rightMargin: dockRoot.macos ? -DockMagnify.totalExtra / 2 : (dockRoot.position === \"right\" ? dockRoot.gap : dockRoot.position === \"left\" ? dockRoot.shadowMargin : 0)\n"
+    "                            color: Config.options.dock.showBackground ? dockRoot.backgroundColor : \"transparent\"\n"
+    "                            border.width: dockRoot.borderWidth\n"
+    "                            border.color: Appearance.getColorFromName(Config.options.dock.borderColor)\n"
+    "                            radius: Config.options.dock.radius\n"
+    '                            topLeftRadius: dockRoot.hug && (dockRoot.position === "left" || dockRoot.position === "top") ? 0 : radius\n'
+    '                            bottomLeftRadius: dockRoot.hug && (dockRoot.position === "left" || dockRoot.position === "bottom") ? 0 : radius\n'
+    '                            topRightRadius: dockRoot.hug && (dockRoot.position === "right" || dockRoot.position === "top") ? 0 : radius\n'
+    '                            bottomRightRadius: dockRoot.hug && (dockRoot.position === "right" || dockRoot.position === "bottom") ? 0 : radius',
+)
+replace_exact(
+    "modules/ii/dock/Dock.qml",
+    "                        RoundCorner {\n"
+    "                            glass: true\n"
+    "                            visible: dockRoot.hug && Config.options.dock.showBackground && !dockRoot.glassHug\n"
+    '                            anchors.right: dockRoot.vertical ? (dockRoot.position === "right" ? dockVisualBackground.right : undefined) : dockVisualBackground.left\n'
+    "                            anchors.bottom: dockRoot.vertical ? dockVisualBackground.top : dockVisualBackground.bottom\n"
+    '                            anchors.left: dockRoot.position === "left" ? dockVisualBackground.left : undefined\n'
+    "                            implicitSize: Appearance.rounding.screenRounding\n"
+    "                            color: dockRoot.backgroundColor\n"
+    '                            corner: dockRoot.position === "left" ? RoundCorner.CornerEnum.BottomLeft : RoundCorner.CornerEnum.BottomRight\n'
+    "                        }\n\n"
+    "                        RoundCorner {\n"
+    "                            glass: true\n"
+    "                            visible: dockRoot.hug && Config.options.dock.showBackground && !dockRoot.glassHug\n"
+    '                            anchors.left: dockRoot.vertical ? (dockRoot.position === "left" ? dockVisualBackground.left : undefined) : dockVisualBackground.right\n'
+    "                            anchors.bottom: dockRoot.vertical ? undefined : dockVisualBackground.bottom\n"
+    "                            anchors.top: dockRoot.vertical ? dockVisualBackground.bottom : undefined\n"
+    '                            anchors.right: dockRoot.position === "right" ? dockVisualBackground.right : undefined\n'
+    "                            implicitSize: Appearance.rounding.screenRounding\n"
+    "                            color: dockRoot.backgroundColor\n"
+    '                            corner: dockRoot.position === "left" ? RoundCorner.CornerEnum.TopLeft\n'
+    '                                : dockRoot.position === "right" ? RoundCorner.CornerEnum.TopRight\n'
+    "                                : RoundCorner.CornerEnum.BottomLeft\n"
+    "                        }",
+    "                        RoundCorner {\n"
+    "                            glass: true\n"
+    "                            visible: dockRoot.hug && Config.options.dock.showBackground && !dockRoot.glassHug\n"
+    '                            anchors.right: dockRoot.vertical ? (dockRoot.position === "right" ? dockVisualBackground.right : undefined) : dockVisualBackground.left\n'
+    '                            anchors.top: dockRoot.position === "top" ? dockVisualBackground.top : undefined\n'
+    '                            anchors.bottom: dockRoot.vertical ? dockVisualBackground.top : (dockRoot.position === "bottom" ? dockVisualBackground.bottom : undefined)\n'
+    '                            anchors.left: dockRoot.position === "left" ? dockVisualBackground.left : undefined\n'
+    "                            implicitSize: Appearance.rounding.screenRounding\n"
+    "                            color: dockRoot.backgroundColor\n"
+    '                            corner: dockRoot.position === "left" ? RoundCorner.CornerEnum.BottomLeft\n'
+    '                                : dockRoot.position === "top" ? RoundCorner.CornerEnum.TopRight\n'
+    "                                : RoundCorner.CornerEnum.BottomRight\n"
+    "                        }\n\n"
+    "                        RoundCorner {\n"
+    "                            glass: true\n"
+    "                            visible: dockRoot.hug && Config.options.dock.showBackground && !dockRoot.glassHug\n"
+    '                            anchors.left: dockRoot.vertical ? (dockRoot.position === "left" ? dockVisualBackground.left : undefined) : dockVisualBackground.right\n'
+    '                            anchors.bottom: dockRoot.position === "bottom" ? dockVisualBackground.bottom : undefined\n'
+    '                            anchors.top: dockRoot.vertical ? dockVisualBackground.bottom : (dockRoot.position === "top" ? dockVisualBackground.top : undefined)\n'
+    '                            anchors.right: dockRoot.position === "right" ? dockVisualBackground.right : undefined\n'
+    "                            implicitSize: Appearance.rounding.screenRounding\n"
+    "                            color: dockRoot.backgroundColor\n"
+    '                            corner: dockRoot.position === "left" ? RoundCorner.CornerEnum.TopLeft\n'
+    '                                : dockRoot.position === "right" ? RoundCorner.CornerEnum.TopRight\n'
+    '                                : dockRoot.position === "top" ? RoundCorner.CornerEnum.TopLeft\n'
+    "                                : RoundCorner.CornerEnum.BottomLeft\n"
+    "                        }",
+)
+replace_exact(
+    "modules/ii/settings/pages/InterfaceConfig.qml",
+    '                            { displayName: Translation.tr("Left"), icon: "dock_to_left", value: "left" },\n'
+    '                            { displayName: Translation.tr("Bottom"), icon: "dock_to_bottom", value: "bottom" },\n'
+    '                            { displayName: Translation.tr("Right"), icon: "dock_to_right", value: "right" }',
+    '                            { displayName: Translation.tr("Left"), icon: "dock_to_left", value: "left" },\n'
+    '                            { displayName: Translation.tr("Top"), icon: "dock_to_top", value: "top" },\n'
+    '                            { displayName: Translation.tr("Bottom"), icon: "dock_to_bottom", value: "bottom" },\n'
+    '                            { displayName: Translation.tr("Right"), icon: "dock_to_right", value: "right" }',
+)
+replace_exact(
+    "modules/ii/settings/DashboardSettingsCatalog.qml",
+    '{ displayName: Translation.tr("Left"), icon: "dock_to_left", value: "left" }, { displayName: Translation.tr("Bottom"), icon: "dock_to_bottom", value: "bottom" }, { displayName: Translation.tr("Right"), icon: "dock_to_right", value: "right" }',
+    '{ displayName: Translation.tr("Left"), icon: "dock_to_left", value: "left" }, { displayName: Translation.tr("Top"), icon: "dock_to_top", value: "top" }, { displayName: Translation.tr("Bottom"), icon: "dock_to_bottom", value: "bottom" }, { displayName: Translation.tr("Right"), icon: "dock_to_right", value: "right" }',
+)
 PY
   '';
 }
