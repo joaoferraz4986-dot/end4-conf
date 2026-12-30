@@ -91,13 +91,6 @@ replace_exact(
     '    max_height_desired="$( (hyprctl monitors -j 2>/dev/null | jq \'([.[].height] | min)\' || niri msg -j outputs 2>/dev/null | jq \'[.[] | .logical.height] | min\' || echo 1080) | xargs )"',
 )
 
-# Preserve user profile avatar across preset changes.
-replace_exact(
-    "scripts/presets.sh",
-    "  | del(.profile.onlinePresets, .profile.uploadGuideSeen)",
-    "  | del(.profile.onlinePresets, .profile.uploadGuideSeen, .profile.avatarPath, .profile.avatarPicture)",
-)
-
 # Replace hardcoded dolphin / kitty / fish references in QMLs.
 replace_exact("modules/ii/bar/AvatarPopup.qml", '["dolphin",', '["nautilus",')
 replace_exact("modules/ii/settings/pages/Profile.qml", '["dolphin",', '["nautilus",')
