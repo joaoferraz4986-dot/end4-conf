@@ -97,6 +97,10 @@
       ! grep -Fq '["dolphin",' "${sources.end4-pc}/modules/ii/settings/pages/Profile.qml"
       ! grep -Fq '"kitty", "--hold"' "${sources.end4-pc}/modules/ii/bar/UpdatesCount.qml"
       ! grep -Fq '"kitty", "--hold"' "${sources.end4-pc}/services/DotsUpdater.qml"
+      sp_file="$(find "${sources.end4-pc}" -name SettingsPages.qml | head -n1)"
+      test -n "$sp_file"
+      grep -Fq 'id: "presets"' "$sp_file"
+      grep -Fq 'rewrite_paths' ${./scripts/install-presets.sh}
       grep -Fq 'target: "search"' "${sources.end4-pc}/modules/ii/overview/Overview.qml"
       grep -Fq 'target: "wallpaperSelector"' "${sources.end4-pc}/modules/ii/wallpaperSelector/WallpaperSelector.qml"
       grep -Fq 'target: "region"' "${sources.end4-pc}/modules/ii/regionSelector/RegionSelector.qml"

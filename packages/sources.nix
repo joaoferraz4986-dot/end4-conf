@@ -142,6 +142,19 @@ replace_exact(
     '[ "org.kde.dolphin", "kitty", "cmake-gui"]',
     '[ "org.gnome.Nautilus", "wezterm", "cmake-gui"]',
 )
+
+# Expose Presets (Profile.qml) directly in the default Settings sidebar.
+settings_pages_files = list(root.rglob("SettingsPages.qml"))
+assert len(settings_pages_files) == 1, f"Expected 1 SettingsPages.qml, got {settings_pages_files}"
+sp_path = settings_pages_files[0]
+sp_text = sp_path.read_text()
+old_services = '            { id: "services",  name: Translation.tr("Services"),  icon: "settings",       file: "ServicesConfig.qml" },'
+new_services = (
+    old_services
+    + '\n            { id: "presets",   name: Translation.tr("Presets"),   icon: "hallway",        file: "Profile.qml" },'
+)
+assert old_services in sp_text, "services entry not found in SettingsPages.qml"
+sp_path.write_text(sp_text.replace(old_services, new_services, 1))
 PY
   '';
 }

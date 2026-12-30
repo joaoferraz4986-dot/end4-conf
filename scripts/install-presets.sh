@@ -13,12 +13,15 @@ fi
 mkdir -p "$LOCAL_PRESETS_DIR"
 
 MODE="curated"
+FORCE=0
 REQUESTED=()
 for arg in "$@"; do
   if [[ "$arg" == "--all" ]]; then
     MODE="all"
+  elif [[ "$arg" == "--force" ]]; then
+    FORCE=1
   elif [[ "$arg" == "--help" || "$arg" == "-h" ]]; then
-    echo "Usage: end4-install-presets [--all | preset1 preset2 ...]"
+    echo "Usage: end4-install-presets [--force] [--all | preset1 preset2 ...]"
     exit 0
   else
     MODE="custom"
@@ -27,30 +30,35 @@ for arg in "$@"; do
 done
 
 CURATED_PCTRADE=(
-  End4_default
-  Minimal_For_Laptops
+  Alita
+  Astronaut
+  Asuka_V2
   Better_Glass
-  Liquid_Glass_Minimal
+  Caelestia-Evangelion
+  Cosmonote_Lucy
+  Emerald_Emilia_v3
   Glassy_2
+  Hu_Tao
+  Liquid_Glass_Minimal
   M3_Zero
-  Simple
-  shadcn
+  Minimal_For_Laptops
+  Persona_3_Reload
+  Samurai_Pink
+  The_Dark_Knight
+  Void_Style_V2
   Catppuccin
   Tokyo_Night
-  Nord
-  Gruvbox
-  Dracula
-  Everforest
-  Rosepine
-  OneDark
 )
 
 CURATED_BLAPPLES=(
-  minimal-dark
-  minimal-light
+  frieren
   glassy
   samurai
   catalina
+  minimal-dark
+  reze
+  raiden_shogun
+  porsche
 )
 
 TMPDIR_ROOT="$(mktemp -d)"
@@ -73,7 +81,7 @@ fetch_and_install_from_repo() {
     return 0
   fi
 
-  python3 - "$repo" "$branch" "$tree_json" "$TMPDIR_ROOT" "$LOCAL_PRESETS_DIR" "$PRESET_INSTALL_PY" "$MODE" "${wanted[@]}" <<'PY'
+  python3 - "$repo" "$branch" "$tree_json" "$TMPDIR_ROOT" "$LOCAL_PRESETS_DIR" "$PRESET_INSTALL_PY" "$MODE" "$FORCE" "${wanted[@]}" <<'PY'
 import json
 import re
 import subprocess
@@ -82,8 +90,9 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-repo, branch, tree_path, tmp_root, local_dir, install_py, mode = sys.argv[1:8]
-wanted = set(sys.argv[8:])
+repo, branch, tree_path, tmp_root, local_dir, install_py, mode, force_s = sys.argv[1:9]
+force = force_s == "1"
+wanted = set(sys.argv[9:])
 
 data = json.loads(Path(tree_path).read_text(encoding="utf-8"))
 tree = data.get("tree", [])
@@ -122,6 +131,25 @@ def download(url: str, dest: Path) -> bool:
         print(f"  [WARN] failed {url}: {exc}", file=sys.stderr)
         return False
 
+def rewrite_paths(node, asset_dir: Path, downloaded: set[str], trail: list[str]):
+    if isinstance(node, dict):
+        return {k: rewrite_paths(v, asset_dir, downloaded, trail + [k]) for k, v in node.items()}
+    if isinstance(node, list):
+        return [rewrite_paths(v, asset_dir, downloaded, trail) for v in node]
+    if isinstance(node, str):
+        if trail and trail[-1] == "tree" and "collage" in trail:
+            try:
+                inner = json.loads(node)
+                return json.dumps(rewrite_paths(inner, asset_dir, downloaded, trail), separators=(",", ":"))
+            except ValueError:
+                return node
+        raw = node.removeprefix("file://")
+        base = raw.rsplit("/", 1)[-1]
+        if base in downloaded:
+            return str(asset_dir / base)
+        return node
+    return node
+
 for folder in sorted(groups):
     if mode != "all" and folder not in wanted:
         continue
@@ -130,31 +158,49 @@ for folder in sorted(groups):
         continue
     out_file = Path(local_dir) / f"{safe_name(folder)}.json"
     if out_file.exists():
-        print(f"[KEEP] {repo}/{folder} -> {out_file.name}")
-        continue
+        if force:
+            out_file.unlink()
+        else:
+            print(f"[KEEP] {repo}/{folder} -> {out_file.name}")
+            continue
 
     asset_dir = Path(tmp_root) / "assets" / safe_name(repo) / safe_name(folder)
     asset_dir.mkdir(parents=True, exist_ok=True)
     json_repo_path, json_filename = g["json"]
 
-    ok_all = True
+    downloaded_assets: set[str] = set()
+    ok_json = False
     for file_path, file_name in g["files"]:
         encoded = "/".join(urllib.parse.quote(seg) for seg in file_path.split("/"))
         raw_url = f"https://raw.githubusercontent.com/{repo}/{branch}/{encoded}"
-        if not download(raw_url, asset_dir / file_name):
+        dest = asset_dir / file_name
+        if download(raw_url, dest):
             if file_path == json_repo_path:
-                ok_all = False
-                break
+                ok_json = True
+            else:
+                downloaded_assets.add(file_name)
+        elif file_path == json_repo_path:
+            ok_json = False
+            break
 
-    if not ok_all:
+    if not ok_json:
         print(f"[SKIP] {repo}/{folder} (json download failed)", file=sys.stderr)
         continue
+
+    # Rewrite asset filenames/foreign paths to point to asset_dir (matches PresetsOnline.qml)
+    # so preset_install.py copies wallpapers/avatars/assets into ~/Pictures/.
+    json_path = asset_dir / json_filename
+    preset_data = json.loads(json_path.read_text(encoding="utf-8"))
+    preset_data = rewrite_paths(preset_data, asset_dir, downloaded_assets, [])
+    if isinstance(preset_data.get("profile"), dict) and downloaded_assets:
+        preset_data["profile"]["avatarPath"] = str(asset_dir)
+    json_path.write_text(json.dumps(preset_data, indent=2, ensure_ascii=False), encoding="utf-8")
 
     res = subprocess.run(
         [
             sys.executable,
             install_py,
-            str(asset_dir / json_filename),
+            str(json_path),
             str(asset_dir),
             local_dir,
             f"{repo}/presets/{folder}",
@@ -164,8 +210,10 @@ for folder in sorted(groups):
         text=True,
     )
     if res.returncode == 0:
-        first_line = (res.stdout.strip().splitlines() or [""])[0]
-        print(f"[INSTALLED] {repo}/{folder} -> {first_line}")
+        lines = res.stdout.strip().splitlines()
+        first_line = lines[0] if lines else ""
+        extra = f" ({lines[1]})" if len(lines) > 1 else ""
+        print(f"[INSTALLED] {repo}/{folder} -> {first_line}{extra}")
     else:
         print(f"[FAIL] {repo}/{folder}: {res.stderr.strip()}", file=sys.stderr)
 PY
