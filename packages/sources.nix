@@ -155,6 +155,187 @@ new_services = (
 )
 assert old_services in sp_text, "services entry not found in SettingsPages.qml"
 sp_path.write_text(sp_text.replace(old_services, new_services, 1))
+
+# Super+Space launcher fixes for Niri (keyboard focus, click-outside close, disable Hyprland overview grid).
+replace_exact(
+    "modules/ii/overview/Overview.qml",
+    "        WlrLayershell.keyboardFocus: GlobalStates.overviewOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None",
+    '        WlrLayershell.keyboardFocus: GlobalStates.overviewOpen ? (WM.compositor === "hyprland" ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.Exclusive) : WlrKeyboardFocus.None',
+)
+replace_exact(
+    "modules/ii/overview/Overview.qml",
+    "            item: GlobalStates.overviewOpen ? (panelWindow.windowDragging ? fullscreenMask : columnMask) : null",
+    '            item: GlobalStates.overviewOpen ? ((panelWindow.windowDragging || WM.compositor !== "hyprland") ? fullscreenMask : columnMask) : null',
+)
+replace_exact(
+    "modules/ii/overview/Overview.qml",
+    "                    GlobalFocusGrab.addDismissable(panelWindow);\n"
+    "                }\n"
+    "            }",
+    "                    GlobalFocusGrab.addDismissable(panelWindow);\n"
+    "                    Qt.callLater(() => searchWidget.focusSearchInput());\n"
+    "                }\n"
+    "            }",
+)
+replace_exact(
+    "modules/ii/overview/Overview.qml",
+    "        Item {\n"
+    "            id: fullscreenMask\n"
+    "            anchors.fill: parent\n"
+    "        }",
+    "        Item {\n"
+    "            id: fullscreenMask\n"
+    "            anchors.fill: parent\n"
+    "        }\n\n"
+    "        MouseArea {\n"
+    "            anchors.fill: parent\n"
+    '            visible: GlobalStates.overviewOpen && WM.compositor !== "hyprland"\n'
+    "            onPressed: GlobalStates.overviewOpen = false\n"
+    "        }",
+)
+replace_exact(
+    "modules/ii/overview/Overview.qml",
+    "                } else if (event.key === Qt.Key_Left) {\n"
+    "                    if (!panelWindow.searchingText)\n"
+    '                        Hyprland.dispatch("workspace r-1");\n'
+    "                } else if (event.key === Qt.Key_Right) {\n"
+    "                    if (!panelWindow.searchingText)\n"
+    '                        Hyprland.dispatch("workspace r+1");\n'
+    "                }",
+    "                } else if (event.key === Qt.Key_Left) {\n"
+    "                    if (!panelWindow.searchingText)\n"
+    '                        WM.switchWorkspaceRelative("prev");\n'
+    "                } else if (event.key === Qt.Key_Right) {\n"
+    "                    if (!panelWindow.searchingText)\n"
+    '                        WM.switchWorkspaceRelative("next");\n'
+    "                }",
+)
+replace_exact(
+    "modules/ii/overview/Overview.qml",
+    "                active: GlobalStates.overviewOpen && (Config?.options.overview.enable ?? true)",
+    '                active: WM.compositor === "hyprland" && GlobalStates.overviewOpen && (Config?.options.overview.enable ?? true)',
+)
+replace_exact(
+    "modules/ii/overview/SearchWidget.qml",
+    "                maskSource: Rectangle {\n"
+    "                    width: searchWidgetContent.width\n"
+    "                    height: searchWidgetContent.width\n"
+    "                    radius: searchWidgetContent.radius\n"
+    "                }",
+    "                maskSource: Rectangle {\n"
+    "                    width: searchWidgetContent.width\n"
+    "                    height: searchWidgetContent.height\n"
+    "                    radius: searchWidgetContent.radius\n"
+    "                }",
+)
+replace_exact(
+    "services/LauncherSearch.qml",
+    '                Hyprland.dispatch(`hl.dsp.global("quickshell:wallpaperSelectorToggle")`)',
+    "                GlobalStates.wallpaperSelectorOpen = !GlobalStates.wallpaperSelectorOpen",
+)
+
+# Battery pill font family & sizing fixes.
+replace_exact(
+    "modules/common/widgets/ClippedProgressBar.qml",
+    "    font {\n"
+    "        pixelSize: 13\n"
+    "        weight: text.length > 2 ? Font.Medium : Font.DemiBold\n"
+    "    }",
+    "    font {\n"
+    "        family: Appearance.font.family.numbers\n"
+    "        pixelSize: text.length > 2 ? 10 : 11\n"
+    "        weight: text.length > 2 ? Font.Medium : Font.DemiBold\n"
+    "    }",
+)
+replace_exact(
+    "modules/ii/bar/BatteryGlyph.qml",
+    "            ClippedProgressBar {\n"
+    "                id: batteryProgress\n"
+    "                anchors.centerIn: parent\n"
+    "                value: root.percentage\n"
+    "                text: root.numberText\n"
+    "                rotation: root.vertical ? -90 : 0\n"
+    "                highlightColor: root.accentColor",
+    "            ClippedProgressBar {\n"
+    "                id: batteryProgress\n"
+    "                anchors.centerIn: parent\n"
+    "                valueBarWidth: root.showBolt ? 36 : (root.percentValue > 99 ? 34 : 30)\n"
+    "                value: root.percentage\n"
+    "                text: root.numberText\n"
+    "                rotation: root.vertical ? -90 : 0\n"
+    "                highlightColor: root.accentColor",
+)
+replace_exact(
+    "modules/ii/bar/BatteryGlyph.qml",
+    "                            MaterialSymbol {\n"
+    "                                Layout.alignment: Qt.AlignVCenter\n"
+    "                                Layout.topMargin: 2\n"
+    "                                Layout.leftMargin: -2\n"
+    "                                Layout.rightMargin: -2\n"
+    "                                fill: 1\n"
+    '                                text: "bolt"\n'
+    "                                iconSize: Appearance.font.pixelSize.smaller\n"
+    "                                visible: root.showBolt\n"
+    "                            }\n"
+    "                            StyledText {\n"
+    "                                Layout.alignment: Qt.AlignVCenter\n"
+    "                                Layout.topMargin: 2\n"
+    "                                font: batteryProgress.font\n"
+    "                                text: root.numberText\n"
+    "                            }",
+    "                            MaterialSymbol {\n"
+    "                                Layout.alignment: Qt.AlignVCenter\n"
+    "                                Layout.topMargin: 0\n"
+    "                                Layout.leftMargin: -2\n"
+    "                                Layout.rightMargin: -2\n"
+    "                                fill: 1\n"
+    '                                text: "bolt"\n'
+    "                                iconSize: Appearance.font.pixelSize.smaller\n"
+    "                                visible: root.showBolt\n"
+    "                            }\n"
+    "                            StyledText {\n"
+    "                                Layout.alignment: Qt.AlignVCenter\n"
+    "                                Layout.topMargin: 0\n"
+    "                                font: batteryProgress.font\n"
+    "                                text: root.numberText\n"
+    "                            }",
+)
+
+# Bar left spacing (hide empty leftSidebarButton group when disabled), NixOS XKB path, and Workspaces bool warnings.
+for bar_rel in ("modules/ii/bar/BarContent.qml", "modules/ii/verticalBar/VerticalBarContent.qml"):
+    replace_exact(
+        bar_rel,
+        "    function filterLayout(layout) {\n"
+        "        if (trayHasItems) return layout\n"
+        '        return layout.filter(name => name !== "sysTray")\n'
+        "    }",
+        "    readonly property bool leftSidebarEnabled: (Config.options.policies.ai !== 0)\n"
+        "        || Config.options.sidebar.translator.enable\n"
+        "        || (Config.options.policies.weeb !== 0)\n\n"
+        "    function filterLayout(layout) {\n"
+        "        return layout.filter(name => {\n"
+        '            if (name === "sysTray" && !trayHasItems) return false\n'
+        '            if (name === "leftSidebarButton" && !leftSidebarEnabled) return false\n'
+        "            return true\n"
+        "        })\n"
+        "    }",
+    )
+
+replace_exact(
+    "services/NiriXkb.qml",
+    '    property var baseLayoutFilePath: "/usr/share/X11/xkb/rules/base.lst"',
+    '    property var baseLayoutFilePath: "/etc/end4/xkb/rules/base.lst"',
+)
+
+replace_exact(
+    "modules/ii/bar/Workspaces.qml",
+    "                    property bool currentOccupied: wsModel.occupied[index] && wsId != wsModel.fakeWorkspace\n"
+    "                    property bool previousOccupied: index > 0 && wsModel.occupied[index - 1] && (wsId - 1) != wsModel.fakeWorkspace\n"
+    "                    property bool nextOccupied: index < wsModel.shownCount - 1 && wsModel.occupied[index + 1] && (wsId + 1) != wsModel.fakeWorkspace",
+    "                    property bool currentOccupied: Boolean(wsModel.occupied[index]) && wsId != wsModel.fakeWorkspace\n"
+    "                    property bool previousOccupied: index > 0 && Boolean(wsModel.occupied[index - 1]) && (wsId - 1) != wsModel.fakeWorkspace\n"
+    "                    property bool nextOccupied: index < wsModel.shownCount - 1 && Boolean(wsModel.occupied[index + 1]) && (wsId + 1) != wsModel.fakeWorkspace",
+)
 PY
   '';
 }
