@@ -276,6 +276,8 @@ replace_exact(
     "                highlightColor: root.accentColor\n\n"
     "                Item {\n"
     "                    visible: false\n"
+    "                    layer.smooth: true\n"
+    "                    layer.textureSize: Qt.size(Math.max(1, Math.ceil(width * 2)), Math.max(1, Math.ceil(height * 2)))\n"
     "                    width: batteryProgress.implicitWidth\n"
     "                    height: batteryProgress.implicitHeight\n\n"
     "                    Item {\n"
@@ -372,6 +374,260 @@ replace_exact(
     "                    property bool currentOccupied: Boolean(wsModel.occupied[index]) && wsId != wsModel.fakeWorkspace\n"
     "                    property bool previousOccupied: index > 0 && Boolean(wsModel.occupied[index - 1]) && (wsId - 1) != wsModel.fakeWorkspace\n"
     "                    property bool nextOccupied: index < wsModel.shownCount - 1 && Boolean(wsModel.occupied[index + 1]) && (wsId + 1) != wsModel.fakeWorkspace",
+)
+
+# Clean preset merge (no stale widgets/bar slots) and proportional scaling for smaller logical screens.
+replace_exact(
+    "scripts/presets.sh",
+    "        # Filter preset input before merge so blacklisted keys never overwrite local config\n"
+    "        tmp=$(mktemp)\n"
+    '        jq "$BLACKLIST_FILTER" "$preset_file" > "$tmp"\n'
+    '        jq -s \'.[0] * .[1] | del(._presetMeta)\' "$CONFIG_FILE" "$tmp" | config_json_replace "$CONFIG_FILE"\n'
+    '        rm -f "$tmp"',
+    "        # Filter preset input, clear omitted widgets/dynamicIsland slots, and scale coords for current logical screen\n"
+    "        tmp=$(mktemp)\n"
+    '        jq "$BLACKLIST_FILTER" "$preset_file" > "$tmp"\n'
+    "        sw=1920\n"
+    "        sh=1080\n"
+    '        if dims="$(niri msg -j outputs 2>/dev/null | jq -r \'[.[].logical | "\\(.width) \\(.height)"] | first // empty\' 2>/dev/null)" && [ -n "$dims" ]; then\n'
+    "            read -r sw sh <<< \"$dims\"\n"
+    '        elif dims="$(hyprctl monitors -j 2>/dev/null | jq -r \'[.[0].width, .[0].height] | "\\(.[0]) \\(.[1])"\' 2>/dev/null)" && [ -n "$dims" ]; then\n'
+    "            read -r sw sh <<< \"$dims\"\n"
+    "        fi\n"
+    "        jq -s --argjson sw \"$sw\" --argjson sh \"$sh\" '\n"
+    "          .[0] as $base | .[1] as $preset\n"
+    "          | ($preset.background.widgets // {}) as $pw\n"
+    "          | ($base | if (.background.widgets | type) == \"object\" then\n"
+    "              .background.widgets |= with_entries(\n"
+    "                if (.value | type) == \"object\" and ($pw | has(.key) | not)\n"
+    "                then .value.enable = false\n"
+    "                else . end\n"
+    "              )\n"
+    "            else . end) as $b1\n"
+    "          | ($preset.bar.dynamicIsland // {}) as $pdi\n"
+    "          | ($b1 | if (.bar.dynamicIsland | type) == \"object\" then\n"
+    "              .bar.dynamicIsland.leftWidget = (if ($pdi | has(\"leftWidget\")) then .bar.dynamicIsland.leftWidget else \"none\" end)\n"
+    "              | .bar.dynamicIsland.rightWidget = (if ($pdi | has(\"rightWidget\")) then .bar.dynamicIsland.rightWidget else \"none\" end)\n"
+    "              | .bar.dynamicIsland.leftWidgets = (if ($pdi | has(\"leftWidgets\")) then .bar.dynamicIsland.leftWidgets else [] end)\n"
+    "              | .bar.dynamicIsland.rightWidgets = (if ($pdi | has(\"rightWidgets\")) then .bar.dynamicIsland.rightWidgets else [] end)\n"
+    "            else . end) as $b2\n"
+    "          | ($b2 | if ($preset.bar | type) == \"object\" and ($preset.bar | has(\"widgetStyles\") | not)\n"
+    "              then .bar.widgetStyles = []\n"
+    "              else . end) as $b3\n"
+    "          | ($b3 * $preset | del(._presetMeta)) as $merged\n"
+    "          | ($merged.background.widgets // {}) as $mw\n"
+    "          | ([ $mw | to_entries[] | select((.value | type) == \"object\" and (.value.enable // false) == true) | .value ]\n"
+    "             | any(((.x // 0) | type == \"number\" and . > ($sw - 140)) or ((.y // 0) | type == \"number\" and . > ($sh - 120)))) as $needs_scale\n"
+    "          | if ($sw < 1920 or $sh < 1080) and $needs_scale then\n"
+    "              $merged | .background.widgets |= with_entries(\n"
+    "                if (.value | type) == \"object\" then\n"
+    "                  .value |= (\n"
+    "                    (if (.x | type) == \"number\" then .x = (((.x * $sw / 1920) | round) | if . < 0 then 0 elif . > ($sw - 140) then ($sw - 140) else . end) else . end)\n"
+    "                    | (if (.y | type) == \"number\" then .y = (((.y * $sh / 1080) | round) | if . < 0 then 0 elif . > ($sh - 120) then ($sh - 120) else . end) else . end)\n"
+    "                  )\n"
+    "                else . end\n"
+    "              )\n"
+    "            else $merged end\n"
+    '        \' "$CONFIG_FILE" "$tmp" | config_json_replace "$CONFIG_FILE"\n'
+    '        rm -f "$tmp"',
+)
+
+# Hide duplicate HyprlandXkbIndicator inside SystemIcons when already added to a bar layout.
+replace_exact(
+    "modules/ii/bar/SystemIcons.qml",
+    "        Loader {\n"
+    '            source: "HyprlandXkbIndicator.qml"\n'
+    "            onLoaded: item.color = root.iconColor\n"
+    "        }",
+    "        Loader {\n"
+    '            active: !(Config.options.bar.layouts.leftLayout.includes("hyprlandXkbIndicator")\n'
+    '                || Config.options.bar.layouts.middleLayout.includes("hyprlandXkbIndicator")\n'
+    '                || Config.options.bar.layouts.rightLayout.includes("hyprlandXkbIndicator"))\n'
+    "            visible: active\n"
+    '            source: "HyprlandXkbIndicator.qml"\n'
+    "            onLoaded: item.color = root.iconColor\n"
+    "        }",
+)
+
+# Fit topbar app icons cleanly inside circles and render offscreen layers/icons sharp at 1.25x scale.
+replace_exact(
+    "modules/ii/bar/Workspaces.qml",
+    "    property real workspaceIconSize: workspaceButtonWidth * 0.69",
+    "    property real workspaceIconSize: workspaceButtonWidth * 0.56",
+)
+replace_exact(
+    "modules/ii/bar/Workspaces.qml",
+    "                            maskEnabled: true\n"
+    "                            maskSource: iconMask\n"
+    "                            maskThresholdMin: 0.5\n"
+    "                            maskSpreadAtMin: 1",
+    "                            maskEnabled: false",
+)
+replace_exact(
+    "modules/ii/bar/Workspaces.qml",
+    "            layer.enabled: true\n"
+    "            visible: false",
+    "            layer.enabled: true\n"
+    "            layer.smooth: true\n"
+    "            layer.textureSize: Qt.size(Math.max(1, Math.ceil(width * 2)), Math.max(1, Math.ceil(height * 2)))\n"
+    "            visible: false",
+)
+replace_exact(
+    "modules/ii/bar/Workspaces.qml",
+    "            layer.enabled: true // For the masking",
+    "            layer.enabled: true // For the masking\n"
+    "            layer.smooth: true\n"
+    "            layer.textureSize: Qt.size(Math.max(1, Math.ceil(width * 2)), Math.max(1, Math.ceil(height * 2)))",
+)
+
+replace_exact(
+    "modules/ii/bar/DocktoPanel.qml",
+    "    property real iconSize:      23\n"
+    "    property real btnSize:       28",
+    "    property real iconSize:      18\n"
+    "    property real btnSize:       26",
+)
+replace_exact(
+    "modules/ii/bar/DocktoPanel.qml",
+    "                                source: SystemAppearance.iconPath(\n"
+    '                                    AppSearch.guessIcon(slotItem.appId), "image-missing")\n'
+    "                                implicitSize: root.iconSize",
+    "                                source: SystemAppearance.iconPath(\n"
+    '                                    AppSearch.guessIcon(slotItem.appId), "image-missing")\n'
+    "                                implicitSize: root.iconSize\n"
+    "                                mipmap: true",
+)
+replace_exact(
+    "modules/ii/bar/DocktoPanel.qml",
+    "                                source: SystemAppearance.iconPath(\n"
+    '                                    AppSearch.guessIcon(activeSlot.modelData.appId), "image-missing")\n'
+    "                                implicitSize: root.iconSize",
+    "                                source: SystemAppearance.iconPath(\n"
+    '                                    AppSearch.guessIcon(activeSlot.modelData.appId), "image-missing")\n'
+    "                                implicitSize: root.iconSize\n"
+    "                                mipmap: true",
+)
+
+replace_exact(
+    "modules/ii/bar/SysTrayItem.qml",
+    "    IconImage {\n"
+    "        id: trayIcon\n"
+    "        visible: !Config.options.tray.monochromeIcons\n"
+    "        source: root.item.icon\n"
+    "        anchors.centerIn: parent\n"
+    "        width: parent.width\n"
+    "        height: parent.height\n"
+    "    }",
+    "    IconImage {\n"
+    "        id: trayIcon\n"
+    "        visible: !Config.options.tray.monochromeIcons\n"
+    "        source: root.item.icon\n"
+    "        anchors.centerIn: parent\n"
+    "        implicitSize: 18\n"
+    "        mipmap: true\n"
+    "    }",
+)
+
+replace_exact(
+    "modules/common/widgets/CustomIcon.qml",
+    "        implicitSize: root.height\n"
+    "    }",
+    "        implicitSize: root.height\n"
+    "        mipmap: true\n"
+    "    }",
+)
+
+replace_exact(
+    "modules/ii/bar/ActiveWindow.qml",
+    "        IconImage {\n"
+    "            anchors.centerIn: parent\n"
+    "            source: root.mainAppIconSource\n"
+    "            implicitSize: 18\n"
+    '            visible: root.mainAppIconSource !== ""\n'
+    "        }",
+    "        IconImage {\n"
+    "            anchors.centerIn: parent\n"
+    "            source: root.mainAppIconSource\n"
+    "            implicitSize: 18\n"
+    "            mipmap: true\n"
+    '            visible: root.mainAppIconSource !== ""\n'
+    "        }",
+)
+
+replace_exact(
+    "modules/ii/bar/Media.qml",
+    "                        layer.enabled: true\n"
+    "                        layer.effect: OpacityMask {\n"
+    "                            maskSource: Rectangle {\n"
+    "                                width: artRect.width\n"
+    "                                height: artRect.height\n"
+    "                                radius: artRect.radius\n"
+    "                            }\n"
+    "                        }\n\n"
+    "                        StyledImage {\n"
+    "                            anchors.fill: parent\n"
+    "                            source: root.displayedArtFilePath\n"
+    "                            fillMode: Image.PreserveAspectCrop\n"
+    "                            cache: false\n"
+    "                            antialiasing: true\n"
+    "                            sourceSize.width: artRect.width\n"
+    "                            sourceSize.height: artRect.height\n"
+    '                            visible: root.displayedArtFilePath !== ""\n'
+    "                        }",
+    "                        layer.enabled: true\n"
+    "                        layer.smooth: true\n"
+    "                        layer.textureSize: Qt.size(Math.max(1, Math.ceil(artRect.width * 2)), Math.max(1, Math.ceil(artRect.height * 2)))\n"
+    "                        layer.effect: OpacityMask {\n"
+    "                            maskSource: Rectangle {\n"
+    "                                width: artRect.width\n"
+    "                                height: artRect.height\n"
+    "                                radius: artRect.radius\n"
+    "                            }\n"
+    "                        }\n\n"
+    "                        StyledImage {\n"
+    "                            anchors.fill: parent\n"
+    "                            source: root.displayedArtFilePath\n"
+    "                            fillMode: Image.PreserveAspectCrop\n"
+    "                            cache: false\n"
+    "                            antialiasing: true\n"
+    "                            mipmap: true\n"
+    "                            sourceSize.width: artRect.width * 2\n"
+    "                            sourceSize.height: artRect.height * 2\n"
+    '                            visible: root.displayedArtFilePath !== ""\n'
+    "                        }",
+)
+
+replace_exact(
+    "modules/common/widgets/ClippedProgressBar.qml",
+    "    contentItem: Item {\n"
+    "        id: contentItem\n"
+    "        anchors.fill: parent\n"
+    "        property alias radius: mainRect.radius\n"
+    "        visible: false",
+    "    contentItem: Item {\n"
+    "        id: contentItem\n"
+    "        anchors.fill: parent\n"
+    "        property alias radius: mainRect.radius\n"
+    "        visible: false\n"
+    "        layer.enabled: true\n"
+    "        layer.smooth: true\n"
+    "        layer.textureSize: Qt.size(Math.max(1, Math.ceil(width * 2)), Math.max(1, Math.ceil(height * 2)))",
+)
+replace_exact(
+    "modules/common/widgets/ClippedProgressBar.qml",
+    "    OpacityMask {\n"
+    "        id: roundingMask\n"
+    "        visible: false\n"
+    "        anchors.fill: parent\n"
+    "        source: contentItem",
+    "    OpacityMask {\n"
+    "        id: roundingMask\n"
+    "        visible: false\n"
+    "        anchors.fill: parent\n"
+    "        source: contentItem\n"
+    "        layer.enabled: true\n"
+    "        layer.smooth: true\n"
+    "        layer.textureSize: Qt.size(Math.max(1, Math.ceil(width * 2)), Math.max(1, Math.ceil(height * 2)))",
 )
 PY
   '';
