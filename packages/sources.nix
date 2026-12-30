@@ -249,13 +249,23 @@ replace_exact(
 )
 replace_exact(
     "modules/ii/bar/BatteryGlyph.qml",
+    "        Item {\n"
+    "            implicitWidth: root.vertical ? batteryProgress.valueBarHeight + 8 : batteryProgress.valueBarWidth\n"
+    "            implicitHeight: root.vertical ? batteryProgress.valueBarWidth : batteryProgress.valueBarHeight\n\n"
     "            ClippedProgressBar {\n"
     "                id: batteryProgress\n"
     "                anchors.centerIn: parent\n"
     "                value: root.percentage\n"
     "                text: root.numberText\n"
     "                rotation: root.vertical ? -90 : 0\n"
-    "                highlightColor: root.accentColor",
+    "                highlightColor: root.accentColor\n\n"
+    "                Item {\n"
+    "                    anchors.centerIn: parent\n"
+    "                    width: batteryProgress.valueBarWidth\n"
+    "                    height: batteryProgress.valueBarHeight",
+    "        Item {\n"
+    "            implicitWidth: root.vertical ? batteryProgress.implicitHeight + 8 : batteryProgress.implicitWidth\n"
+    "            implicitHeight: root.vertical ? batteryProgress.implicitWidth : batteryProgress.implicitHeight\n\n"
     "            ClippedProgressBar {\n"
     "                id: batteryProgress\n"
     "                anchors.centerIn: parent\n"
@@ -263,7 +273,34 @@ replace_exact(
     "                value: root.percentage\n"
     "                text: root.numberText\n"
     "                rotation: root.vertical ? -90 : 0\n"
-    "                highlightColor: root.accentColor",
+    "                highlightColor: root.accentColor\n\n"
+    "                Item {\n"
+    "                    visible: false\n"
+    "                    width: batteryProgress.implicitWidth\n"
+    "                    height: batteryProgress.implicitHeight\n\n"
+    "                    Item {\n"
+    "                        x: 0\n"
+    "                        y: 0\n"
+    "                        width: batteryProgress.valueBarWidth\n"
+    "                        height: batteryProgress.valueBarHeight",
+)
+replace_exact(
+    "modules/ii/bar/BatteryGlyph.qml",
+    "                                visible: root.percentage < 1 && root.showPercentage\n"
+    "                            }\n"
+    "                        }\n"
+    "                    }\n"
+    "                }\n"
+    "            }\n"
+    "        }",
+    "                                visible: root.percentage < 1 && root.showPercentage\n"
+    "                            }\n"
+    "                        }\n"
+    "                    }\n"
+    "                    }\n"
+    "                }\n"
+    "            }\n"
+    "        }",
 )
 replace_exact(
     "modules/ii/bar/BatteryGlyph.qml",
