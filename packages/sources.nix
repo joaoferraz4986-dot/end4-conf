@@ -1581,6 +1581,42 @@ replace_exact(
     '{ displayName: Translation.tr("Left"), icon: "dock_to_left", value: "left" }, { displayName: Translation.tr("Bottom"), icon: "dock_to_bottom", value: "bottom" }, { displayName: Translation.tr("Right"), icon: "dock_to_right", value: "right" }',
     '{ displayName: Translation.tr("Left"), icon: "dock_to_left", value: "left" }, { displayName: Translation.tr("Top"), icon: "dock_to_top", value: "top" }, { displayName: Translation.tr("Bottom"), icon: "dock_to_bottom", value: "bottom" }, { displayName: Translation.tr("Right"), icon: "dock_to_right", value: "right" }',
 )
+
+# Center the launcher bar vertically when the dock is positioned at the top.
+replace_exact(
+    "modules/ii/overview/Overview.qml",
+    "        readonly property bool barOverlapActive: panelWindow.barCenterOnly\n"
+    "            && Config.options.bar.centerOnlyReserveFrame\n"
+    "            && !Config.options.bar.bottom\n"
+    "            && !Config.options.bar.autoHide.enable",
+    "        readonly property bool barOverlapActive: panelWindow.barCenterOnly\n"
+    "            && Config.options.bar.centerOnlyReserveFrame\n"
+    "            && !Config.options.bar.bottom\n"
+    "            && !Config.options.bar.autoHide.enable\n"
+    "        readonly property bool dockAtTop: (Config.options.dock.enable ?? false)\n"
+    '            && (Config.options.dock.position === "top")',
+)
+replace_exact(
+    "modules/ii/overview/Overview.qml",
+    "            transformOrigin: Item.Top\n"
+    "            anchors {\n"
+    "                horizontalCenter: parent.horizontalCenter\n"
+    "                top: parent.top\n"
+    "                topMargin: panelWindow.barOverlapActive\n"
+    "                    ? Appearance.sizes.barHeight - Config.options.bar.frameThickness\n"
+    "                    : 0\n"
+    "            }",
+    "            transformOrigin: panelWindow.dockAtTop ? Item.Center : Item.Top\n"
+    "            anchors {\n"
+    "                horizontalCenter: parent.horizontalCenter\n"
+    "                top: panelWindow.dockAtTop ? undefined : parent.top\n"
+    "                verticalCenter: panelWindow.dockAtTop ? parent.verticalCenter : undefined\n"
+    "                topMargin: panelWindow.dockAtTop ? 0\n"
+    "                    : (panelWindow.barOverlapActive\n"
+    "                        ? Appearance.sizes.barHeight - Config.options.bar.frameThickness\n"
+    "                        : 0)\n"
+    "            }",
+)
 PY
   '';
 }
